@@ -17,7 +17,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 from shop.models import (
     Article,
@@ -1833,7 +1833,7 @@ class AquaPlantShopTest(TestCase):
             )
             self.assertIn("23/11/2026", slip_html)
             self.assertIn("01:30", slip_html)
-            self.assertIn("1900-6868", slip_html)
+            self.assertIn("1900-3667", slip_html)
 
         self.client.logout()
 
@@ -1877,7 +1877,7 @@ class AquaPlantShopTest(TestCase):
 
         # BIZ-08 & UI-07: Copy đồng bộ hotline, freeship ở header/cart/checkout & placeholder order tracking
         home_html = self.client.get("/").content.decode("utf-8")
-        self.assertIn("1900-6868", home_html)
+        self.assertIn("1900-3667", home_html)
         self.assertNotIn("1900.xxx.xxx", home_html)
 
         track_html = self.client.get("/tra-cuu-don-hang/").content.decode("utf-8")
@@ -2419,3 +2419,165 @@ class AquaPlantShopTest(TestCase):
         ):
             self.assertFalse(is_email_delivery_configured())
             self.assertFalse(send_shop_email("Chủ đề", "Nội dung", customer.email))
+
+    def test_28_floating_zalo_hotline_and_optional_email_vietqr_checkout(self):
+        """TC28: Nút nổi Zalo/Hotline, checkout bỏ qua email và thanh toán VietQR MB Bank"""
+        with override_settings(
+            SHOP_ZALO_URL="https://zalo.me/0909111222",
+            SHOP_HOTLINE="1900-3667",
+            SHOP_HOTLINE_TEL="19003667",
+        ):
+            home_resp = self.client.get("/")
+            self.assertEqual(home_resp.status_code, 200)
+            self.assertContains(home_resp, "https://zalo.me/0909111222")
+            self.assertContains(home_resp, "tel:19003667")
+            self.assertContains(home_resp, "không kinh doanh thương mại")
+
+        self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 2})
+        with override_settings(
+            VIETQR_BANK_ID="MB",
+            VIETQR_ACCOUNT_NO="0123456789",
+            VIETQR_ACCOUNT_NAME="TEST ACCOUNT NAME",
+            VIETQR_TEMPLATE="qr_only",
+        ):
+            resp = self.client.post(
+                "/checkout/",
+                {
+                    "customer_name": "Khách Nhanh",
+                    "email": "",
+                    "phone": "0905 123 456",
+                    "shipping_address": "123 Lê Lợi, Q.1, TP.HCM",
+                    "customer_note": "",
+                    "payment_method": "vietqr",
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            order = Order.objects.filter(phone="0905123456").first()
+            self.assertIsNotNone(order)
+            self.assertEqual(order.email, "")
+            self.assertEqual(order.payment_method, "vietqr")
+            self.assertIn("https://img.vietqr.io/image/MB-0123456789-qr_only.png", order.vietqr_image_url)
+            self.assertIn(f"amount={int(order.total_amount)}", order.vietqr_image_url)
+            self.assertNotIn("accountName=", order.vietqr_image_url)
+            self.assertContains(resp, "Quét Mã VietQR Thanh Toán Đơn Hàng")
+            self.assertContains(resp, "không bấm xác nhận chuyển tiền thật")
+            self.assertNotContains(resp, "TEST ACCOUNT NAME")
+            self.assertNotContains(resp, "Số tài khoản")
+            self.assertNotContains(resp, "Chủ tài khoản")
+            self.assertContains(resp, order.order_code)
+
+    def test_29_guest_two_factor_order_tracking(self):
+        """TC29: Tra cứu 2 yếu tố (Mã đơn + SĐT) cho khách vãng lai trên thiết bị khác, vẫn chặn đơn tài khoản"""
+        guest_order = Order.objects.create(
+            order_code="HD-GUEST-2FA-01",
+            user=None,
+            customer_name="Khách Vãng Lai",
+            email="",
+            phone="0912345678",
+            shipping_address="Quận 5, TP.HCM",
+            total_amount=Decimal("100000"),
+            payment_method="cod",
+        )
+        reg_user = User.objects.create_user(username="reg_29", password="StrongPassword29!")
+        user_order = Order.objects.create(
+            order_code="HD-USER-2FA-02",
+            user=reg_user,
+            customer_name="Khách Có Tài Khoản",
+            email="reg29@example.com",
+            phone="0987654321",
+            shipping_address="Quận 1, TP.HCM",
+            total_amount=Decimal("120000"),
+            payment_method="cod",
+        )
+
+        # 1. Chỉ nhập mã đơn ở trình duyệt khác -> bị chặn
+        r1 = self.client.get(f"/tra-cuu-don-hang/?keyword={guest_order.order_code}")
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r1.context["found_orders"], [])
+
+        # 2. Nhập sai SĐT -> bị chặn
+        r2 = self.client.get(f"/tra-cuu-don-hang/?keyword={guest_order.order_code}&phone=0999999999")
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r2.context["found_orders"], [])
+
+        # 3. Nhập đúng Mã đơn + đúng SĐT (hỗ trợ +84/khoảng trắng) -> được xem đầy đủ
+        r3 = self.client.get(f"/tra-cuu-don-hang/?keyword={guest_order.order_code}&phone=%2B84%20912-345-678")
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(len(r3.context["found_orders"]), 1)
+        self.assertContains(r3, "Khách Vãng Lai")
+
+        # 4. Đơn của tài khoản đã đăng ký vẫn không thể mở bằng chế độ khách
+        r4 = self.client.get(f"/tra-cuu-don-hang/?keyword={user_order.order_code}&phone=0987654321")
+        self.assertEqual(r4.status_code, 200)
+        self.assertEqual(r4.context["found_orders"], [])
+
+    def test_30_otp_ttl_no_refresh_and_rate_limits(self):
+        """TC30: Sai OTP không gia hạn TTL, đổi mật khẩu xóa OTP & rate limit register/checkout/change_pwd"""
+        from django.core.cache import cache as dj_cache
+        from shop.views import _generate_and_store_reset_otp, _otp_cache_key, _verify_reset_otp
+
+        user = User.objects.create_user(username="sec_user_30", email="sec30@example.com", password="OldPassword30!")
+        UserProfile.objects.create(user=user, role="customer")
+
+        otp = _generate_and_store_reset_otp(user)
+        key = _otp_cache_key(user.email)
+        initial_exp = dj_cache.get(key)["expires_at"]
+        wrong_otp = "000000" if otp != "000000" else "111111"
+
+        _, err = _verify_reset_otp(user.email, wrong_otp)
+        self.assertIsNotNone(err)
+        after_exp = dj_cache.get(key)["expires_at"]
+        self.assertEqual(initial_exp, after_exp)
+
+        # Đổi mật khẩu thành công phải xóa OTP đang tồn tại
+        self.client.force_login(user)
+        ch_resp = self.client.post(
+            "/tai-khoan/doi-mat-khau/",
+            {
+                "old_password": "OldPassword30!",
+                "new_password": "NewStrongPassword30!",
+                "confirm_password": "NewStrongPassword30!",
+            },
+        )
+        self.assertEqual(ch_resp.status_code, 302)
+        self.assertIsNone(dj_cache.get(key))
+
+        # Rate limit change_password khi nhập sai 5 lần
+        dj_cache.clear()
+        for _ in range(5):
+            r = self.client.post(
+                "/tai-khoan/doi-mat-khau/",
+                {
+                    "old_password": "WrongOldPassword!",
+                    "new_password": "NewStrongPassword30!",
+                    "confirm_password": "NewStrongPassword30!",
+                },
+            )
+            self.assertEqual(r.status_code, 200)
+        r_blocked = self.client.post(
+            "/tai-khoan/doi-mat-khau/",
+            {
+                "old_password": "WrongOldPassword!",
+                "new_password": "NewStrongPassword30!",
+                "confirm_password": "NewStrongPassword30!",
+            },
+        )
+        self.assertEqual(r_blocked.status_code, 429)
+
+        # Rate limit register_view (5 lần)
+        self.client.logout()
+        dj_cache.clear()
+        for idx in range(5):
+            r = self.client.post("/dang-ky/", {"username": f"bad_{idx}", "email": "bad", "password": "123"})
+            self.assertEqual(r.status_code, 200)
+        r_reg_429 = self.client.post("/dang-ky/", {"username": "bad_5", "email": "bad", "password": "123"})
+        self.assertEqual(r_reg_429.status_code, 429)
+
+        # Rate limit checkout_view (10 lần)
+        dj_cache.clear()
+        self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
+        for _ in range(10):
+            r = self.client.post("/checkout/", {"customer_name": "", "phone": "123"})
+            self.assertEqual(r.status_code, 200)
+        r_chk_429 = self.client.post("/checkout/", {"customer_name": "", "phone": "123"})
+        self.assertEqual(r_chk_429.status_code, 429)

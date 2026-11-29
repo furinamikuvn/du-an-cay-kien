@@ -16,6 +16,7 @@
 import io
 import os
 import secrets
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.db import models
@@ -588,16 +589,27 @@ class Order(models.Model):
         ("completed", "Giao hàng thành công"),
         ("cancelled", "Đã hủy đơn"),
     ]
+    PAYMENT_METHOD_CHOICES = [
+        ("cod", "Thanh toán khi nhận hàng (COD)"),
+        ("vietqr", "Chuyển khoản VietQR (MB Bank)"),
+    ]
 
     order_code = models.CharField(max_length=30, unique=True, verbose_name="Mã đơn hàng")
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="orders", verbose_name="Tài khoản mua hàng"
     )
     customer_name = models.CharField(max_length=150, verbose_name="Họ và tên người nhận")
-    email = models.EmailField(verbose_name="Email liên hệ")
+    email = models.EmailField(blank=True, default="", verbose_name="Email liên hệ")
     phone = models.CharField(max_length=20, db_index=True, verbose_name="Số điện thoại")
     shipping_address = models.TextField(verbose_name="Địa chỉ giao hàng chi tiết")
     customer_note = models.TextField(blank=True, default="", verbose_name="Ghi chú đơn hàng")
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_METHOD_CHOICES,
+        default="cod",
+        db_index=True,
+        verbose_name="Phương thức thanh toán",
+    )
 
     subtotal_amount = models.DecimalField(
         max_digits=12, decimal_places=0, default=0, verbose_name="Tạm tính tiền hàng (VNĐ)"
@@ -669,6 +681,26 @@ class Order(models.Model):
         if len(parts) >= 2:
             return "***, " + ", ".join(parts[1:])
         return "*** (Đã ẩn địa chỉ chi tiết)"
+
+    @property
+    def vietqr_image_url(self):
+        """Sinh đường dẫn ảnh VietQR Quick Link (MB Bank) tự điền số tiền & mã đơn."""
+        if self.payment_method != "vietqr":
+            return ""
+        bank_id = getattr(settings, "VIETQR_BANK_ID", "").strip()
+        account_no = getattr(settings, "VIETQR_ACCOUNT_NO", "").strip()
+        if not bank_id or not account_no:
+            return ""
+        template = getattr(settings, "VIETQR_TEMPLATE", "qr_only").strip() or "qr_only"
+        account_name = getattr(settings, "VIETQR_ACCOUNT_NAME", "").strip()
+        amount = max(0, int(self.total_amount or 0))
+        params = {
+            "amount": str(amount),
+            "addInfo": f"AQUAPLANT {self.order_code}",
+        }
+        if account_name and template != "qr_only":
+            params["accountName"] = account_name
+        return f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(account_no)}-{quote(template)}.png?{urlencode(params)}"
 
 
 # ------------------------------------------------------------------------------

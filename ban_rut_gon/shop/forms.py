@@ -12,11 +12,14 @@
 # 9. CustomPasswordChangeForm: Form đổi mật khẩu cho người dùng đã đăng nhập.
 # ==============================================================================
 
+import re
+
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from .models import ProductReview, UserProfile
+from .models import Order, ProductReview, UserProfile
+from .security import normalize_phone
 
 
 # ------------------------------------------------------------------------------
@@ -42,15 +45,15 @@ class CheckoutForm(forms.Form):
         ),
     )
     email = forms.EmailField(
-        required=True,
-        label="Hộp thư điện tử (Email)",
+        required=False,
+        label="Hộp thư điện tử (Email — không bắt buộc)",
         widget=forms.EmailInput(
             attrs={
                 "class": (
                     "w-full px-3 py-2 border border-slate-300 text-sm focus:outline-none focus:ring-2 "
                     "focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E]"
                 ),
-                "placeholder": "nguyenvana@gmail.com",
+                "placeholder": "Tùy chọn: để nhận thông báo đơn hàng (nếu có)",
             }
         ),
     )
@@ -69,6 +72,7 @@ class CheckoutForm(forms.Form):
         ),
     )
     shipping_address = forms.CharField(
+        max_length=500,
         required=True,
         label="Địa chỉ giao hàng chi tiết",
         widget=forms.Textarea(
@@ -83,6 +87,7 @@ class CheckoutForm(forms.Form):
         ),
     )
     customer_note = forms.CharField(
+        max_length=300,
         required=False,
         label="Ghi chú thêm cho người bán (nếu có)",
         widget=forms.TextInput(
@@ -95,6 +100,31 @@ class CheckoutForm(forms.Form):
             }
         ),
     )
+    payment_method = forms.ChoiceField(
+        choices=Order.PAYMENT_METHOD_CHOICES,
+        required=False,
+        initial="cod",
+        label="Phương thức thanh toán",
+    )
+
+    def clean_email(self):
+        return (self.cleaned_data.get("email") or "").strip().lower()
+
+    def clean_phone(self):
+        raw_phone = (self.cleaned_data.get("phone") or "").strip()
+        if not re.fullmatch(r"[0-9+\-\s().]{8,20}", raw_phone):
+            raise forms.ValidationError("Số điện thoại không hợp lệ. Vui lòng nhập 9–12 chữ số.")
+        normalized = normalize_phone(raw_phone)
+        if not re.fullmatch(r"0\d{8,11}", normalized):
+            raise forms.ValidationError("Số điện thoại không đúng định dạng Việt Nam (ví dụ: 0901234567).")
+        return normalized
+
+    def clean_payment_method(self):
+        method = (self.cleaned_data.get("payment_method") or "cod").strip().lower()
+        valid_methods = {choice[0] for choice in Order.PAYMENT_METHOD_CHOICES}
+        if method not in valid_methods:
+            return "cod"
+        return method
 
 
 # ------------------------------------------------------------------------------
@@ -311,6 +341,20 @@ class OrderTrackingForm(forms.Form):
                     "focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E]"
                 ),
                 "placeholder": "Nhập mã đơn HD-... hoặc SĐT",
+            }
+        ),
+    )
+    phone = forms.CharField(
+        max_length=20,
+        required=False,
+        label="Số điện thoại đặt hàng (cho khách không đăng ký)",
+        widget=forms.TextInput(
+            attrs={
+                "class": (
+                    "w-full px-4 py-2.5 border border-slate-300 text-sm focus:outline-none focus:ring-2 "
+                    "focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E]"
+                ),
+                "placeholder": "SĐT nhận hàng (nếu tra trên máy khác)",
             }
         ),
     )

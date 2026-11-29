@@ -41,9 +41,9 @@ def _is_weak_seed_password(raw_password):
 
 
 def sync_seed_users(is_render=None):
-    """Đồng bộ tài khoản mẫu an toàn: chặn tạo tài khoản với mật khẩu mặc định yếu khi chạy trên Render."""
+    """Đồng bộ tài khoản mẫu an toàn: chặn tạo tài khoản với mật khẩu mặc định yếu khi chạy Production."""
     if is_render is None:
-        is_render = "RENDER" in os.environ
+        is_render = ("RENDER" in os.environ) or (os.environ.get("DJANGO_ENV", "").strip().lower() in ("prod", "production"))
 
     env_admin_password = (os.environ.get("ADMIN_PASSWORD") or "").strip()
     env_staff_password = (os.environ.get("STAFF_PASSWORD") or "").strip()
@@ -85,7 +85,7 @@ def sync_seed_users(is_render=None):
                 admin_user.save(update_fields=["is_staff", "is_superuser"])
         UserProfile.objects.get_or_create(
             user=admin_user,
-            defaults={"role": "admin", "phone": "1900-6868", "address": "227 Nguyễn Văn Cừ, Quận 5, TP.HCM"},
+            defaults={"role": "admin", "phone": "1900-3667", "address": "227 Nguyễn Văn Cừ, Quận 5, TP.HCM"},
         )
         print("✓ Đã đồng bộ tài khoản Admin (admin)")
 

@@ -45,6 +45,8 @@ from .inventory import transition_order_status
 from .models import Article, FAQ, InventoryLot, LayoutPreset, Order, Product
 from .security import (
     check_rate_limit,
+    clear_rate_limit,
+    clear_reset_otp,
     get_client_ip,
     is_staff_or_admin,
     record_rate_limit_hit,
@@ -986,14 +988,23 @@ def policy_detail_view(request, slug):
 # ------------------------------------------------------------------------------
 @login_required(login_url="login")
 def change_password_view(request):
-    """Đổi mật khẩu cho người dùng đã đăng nhập mà không làm mất phiên đăng nhập."""
+    """Đổi mật khẩu cho người dùng đã đăng nhập (kèm Rate Limit & xóa OTP cũ nếu có)."""
     if request.method == "POST":
+        ip = get_client_ip(request)
+        if check_rate_limit("change_pwd", ip, limit=5):
+            messages.error(request, "Bạn đã nhập sai mật khẩu cũ quá nhiều lần. Vui lòng thử lại sau 10 phút.")
+            form = CustomPasswordChangeForm(user=request.user)
+            return render(request, "shop/change_password.html", {"form": form}, status=429)
+
         form = CustomPasswordChangeForm(request.POST, user=request.user)
         if form.is_valid():
+            clear_rate_limit("change_pwd", ip)
             form.save()
+            clear_reset_otp(request.user.email)
             update_session_auth_hash(request, request.user)
             messages.success(request, "Đổi mật khẩu bảo mật thành công!")
             return redirect("profile")
+        record_rate_limit_hit("change_pwd", ip, 600)
         messages.error(request, "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại thông tin bên dưới.")
     else:
         form = CustomPasswordChangeForm(user=request.user)

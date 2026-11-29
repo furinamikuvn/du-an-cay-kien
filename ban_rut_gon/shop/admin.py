@@ -231,13 +231,14 @@ class OrderAdmin(admin.ModelAdmin):
         "order_code",
         "customer_name",
         "phone",
+        "payment_method",
         "formatted_total",
         "status",
         "created_at",
     )
     list_display_links = ("order_code",)
     list_editable = ("status",)
-    list_filter = ("status", "created_at")
+    list_filter = ("status", "payment_method", "created_at")
     search_fields = ("order_code", "customer_name", "phone", "customer_note")
     inlines = [OrderItemInline]
 
@@ -266,6 +267,7 @@ class OrderAdmin(admin.ModelAdmin):
                 "fields": (
                     "order_code",
                     "status",
+                    "payment_method",
                     "subtotal_amount",
                     "coupon",
                     "discount_amount",

@@ -276,6 +276,57 @@
         });
     }
 
+    // 10. Copy-to-clipboard buttons (order_success.html / order_tracking.html)
+    function initCopyButtons() {
+        document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const text = btn.dataset.copyText || '';
+                if (!text || !navigator.clipboard) return;
+                const origHtml = btn.textContent;
+                navigator.clipboard.writeText(text).then(function () {
+                    btn.textContent = 'Đã sao chép!';
+                    setTimeout(function () {
+                        btn.textContent = origHtml;
+                    }, 1500);
+                });
+            });
+        });
+    }
+
+    // 11. Payment method card highlight (checkout.html)
+    function initPaymentMethodSelector() {
+        const radios = document.querySelectorAll('input[name="payment_method"]');
+        if (radios.length === 0) return;
+
+        function syncCards() {
+            radios.forEach(function (radio) {
+                const card = radio.closest('[data-payment-card]');
+                if (!card) return;
+                const title = card.querySelector('[data-payment-title]');
+                if (radio.checked) {
+                    card.classList.remove('bg-white', 'border-slate-200', 'hover:border-[#3D6B4E]');
+                    card.classList.add('bg-[#EEF5F0]', 'border-[#3D6B4E]');
+                    if (title) {
+                        title.classList.remove('text-slate-800');
+                        title.classList.add('text-[#2F5C3E]');
+                    }
+                } else {
+                    card.classList.remove('bg-[#EEF5F0]', 'border-[#3D6B4E]');
+                    card.classList.add('bg-white', 'border-slate-200', 'hover:border-[#3D6B4E]');
+                    if (title) {
+                        title.classList.remove('text-[#2F5C3E]');
+                        title.classList.add('text-slate-800');
+                    }
+                }
+            });
+        }
+
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', syncCards);
+        });
+        syncCards();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initAccountDropdown();
         initSubnavScrollHint();
@@ -286,5 +337,7 @@
         initComboCalculator();
         initProductDetail();
         initPrintActions();
+        initCopyButtons();
+        initPaymentMethodSelector();
     });
 })();

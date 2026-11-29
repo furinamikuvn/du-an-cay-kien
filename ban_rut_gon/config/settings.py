@@ -278,3 +278,15 @@ AI_RENDER_MONTHLY_CAP = int(os.environ.get("AI_RENDER_MONTHLY_CAP", "120"))
 AI_RENDER_DAILY_CAP = int(os.environ.get("AI_RENDER_DAILY_CAP", "15"))
 AI_RENDER_PER_USER_DAILY = int(os.environ.get("AI_RENDER_PER_USER_DAILY", "3"))
 AI_SCAN_DAILY_CAP = int(os.environ.get("AI_SCAN_DAILY_CAP", "150"))
+
+# ------------------------------------------------------------------------------
+# 10. CẤU HÌNH LIÊN HỆ NHANH (ZALO / HOTLINE) & THANH TOÁN VIETQR
+# ------------------------------------------------------------------------------
+SHOP_ZALO_URL = os.environ.get("SHOP_ZALO_URL", "").strip()
+SHOP_HOTLINE = os.environ.get("SHOP_HOTLINE", "1900-3667").strip()
+SHOP_HOTLINE_TEL = os.environ.get("SHOP_HOTLINE_TEL", "19003667").strip()
+
+VIETQR_BANK_ID = os.environ.get("VIETQR_BANK_ID", "MB").strip()
+VIETQR_ACCOUNT_NO = os.environ.get("VIETQR_ACCOUNT_NO", "").strip()
+VIETQR_ACCOUNT_NAME = os.environ.get("VIETQR_ACCOUNT_NAME", "").strip()
+VIETQR_TEMPLATE = os.environ.get("VIETQR_TEMPLATE", "qr_only").strip()

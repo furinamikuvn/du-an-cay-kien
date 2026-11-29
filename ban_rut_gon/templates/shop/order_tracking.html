@@ -11,18 +11,28 @@
             <i class="fa-solid fa-truck-fast text-[#3D6B4E]" aria-hidden="true"></i> Tra Cứu Đơn Hàng
         </h1>
         <p class="text-xs text-slate-600 mt-1">
-            Chỉ quản trị viên và tài khoản đã đặt đơn mới có quyền xem thông tin đơn hàng. Vui lòng đăng nhập đúng tài khoản để tra cứu theo mã đơn hoặc số điện thoại.
+            {% if user.is_authenticated %}
+                Tra cứu đơn hàng thuộc tài khoản của bạn bằng Mã đơn (<code>HD-...</code>) hoặc Số điện thoại đặt hàng.
+            {% else %}
+                Khách đặt hàng không cần tài khoản có thể tra cứu trên mọi thiết bị bằng cách nhập đồng thời <strong>Mã đơn (HD-...)</strong> và <strong>Số điện thoại đặt hàng</strong>.
+            {% endif %}
         </p>
     </div>
 
     <!-- Form Tra Cứu -->
     <div class="bg-white border border-slate-200 p-6">
-        <form method="GET" class="flex flex-col sm:flex-row gap-3">
-            <label for="{{ form.keyword.id_for_label }}" class="sr-only">Mã đơn hàng cần tra cứu</label>
-            <div class="flex-grow">
+        <form method="GET" class="grid grid-cols-1 {% if not user.is_authenticated %}sm:grid-cols-12{% else %}sm:grid-cols-12{% endif %} gap-3">
+            <div class="{% if not user.is_authenticated %}sm:col-span-5{% else %}sm:col-span-9{% endif %}">
+                <label for="{{ form.keyword.id_for_label }}" class="sr-only">Mã đơn hàng cần tra cứu</label>
                 {{ form.keyword }}
             </div>
-            <button type="submit" class="bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white font-bold text-xs px-6 py-2.5 transition flex-shrink-0">
+            {% if not user.is_authenticated %}
+            <div class="sm:col-span-4">
+                <label for="{{ form.phone.id_for_label }}" class="sr-only">Số điện thoại đặt hàng</label>
+                {{ form.phone }}
+            </div>
+            {% endif %}
+            <button type="submit" class="{% if not user.is_authenticated %}sm:col-span-3{% else %}sm:col-span-3{% endif %} bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white font-bold text-xs px-6 py-2.5 transition flex-shrink-0">
                 <i class="fa-solid fa-magnifying-glass mr-1" aria-hidden="true"></i> Tra Cứu Ngay
             </button>
         </form>
@@ -94,9 +104,22 @@
                 </div>
                 <div class="sm:text-right">
                     <p><strong>Tổng tiền:</strong> <span class="text-rose-700 font-mono font-bold text-sm">{{ order.total_amount|floatformat:0 }}₫</span></p>
-                    <p class="mt-1 text-slate-600">Hình thức: Thanh toán khi nhận hàng (COD)</p>
+                    <p class="mt-1 text-slate-600">Hình thức: <strong>{{ order.get_payment_method_display }}</strong></p>
                 </div>
             </div>
+
+            {% if order.is_owner and order.payment_method == 'vietqr' and order.status == 'pending' and order.vietqr_image_url %}
+            <div class="p-3.5 bg-[#F5F8F5] border border-[#C5DEC9] flex flex-col sm:flex-row items-center gap-4 text-xs">
+                <img src="{{ order.vietqr_image_url }}" alt="Mã VietQR đơn {{ order.order_code }}" width="128" height="128" loading="lazy" class="w-32 h-32 object-contain border border-slate-200 bg-white p-1 flex-shrink-0">
+                <div class="space-y-1.5 text-left">
+                    <div class="font-bold text-[#2F5C3E]"><i class="fa-solid fa-qrcode mr-1" aria-hidden="true"></i> Mã VietQR thanh toán đơn hàng</div>
+                    <p class="text-slate-600">Nội dung: <strong class="font-mono text-[#2F5C3E]">AQUAPLANT {{ order.order_code }}</strong></p>
+                    <p class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-2 py-1">
+                        <strong>Lưu ý Đồ án:</strong> Chỉ quét kiểm tra tự điền số tiền &amp; mã đơn, không bấm xác nhận chuyển tiền thật.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
 
             {% if order.is_owner and order.tracking_note %}
             <div class="p-3 bg-slate-50 border border-slate-200 text-[11px] text-slate-600 whitespace-pre-line">

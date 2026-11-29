@@ -13,6 +13,7 @@
 import hashlib
 import hmac
 import secrets
+import time
 from decimal import Decimal
 from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
@@ -39,8 +40,11 @@ from .mailer import send_shop_email
 from .security import (
     check_rate_limit,
     clear_rate_limit,
+    clear_reset_otp,
     get_client_ip,
     is_staff_or_admin,
+    normalize_phone,
+    otp_cache_key,
     record_rate_limit_hit,
 )
 
@@ -100,7 +104,7 @@ def _cart_total_qty_for_product(cart, product_id):
     return total
 
 
-def _validate_coupon_usage(coupon, subtotal, user=None, email=""):
+def _validate_coupon_usage(coupon, subtotal, user=None, email="", phone=""):
     """Kiểm tra toàn bộ điều kiện hiệu lực và hạn mức sử dụng của Coupon."""
     if not coupon or not coupon.is_active:
         return False, "Mã ưu đãi không còn hiệu lực."
@@ -120,6 +124,10 @@ def _validate_coupon_usage(coupon, subtotal, user=None, email=""):
             user_used = used_qs.filter(user=user).count()
         elif email:
             user_used = used_qs.filter(email__iexact=email.strip()).count()
+        elif phone:
+            norm_phone = normalize_phone(phone)
+            if norm_phone:
+                user_used = used_qs.filter(Q(phone=norm_phone) | Q(phone=phone.strip())).count()
         if user_used >= coupon.per_user_limit:
             return False, f"Bạn đã sử dụng hết lượt cho phép của mã ưu đãi '{coupon.code}'."
 
@@ -736,6 +744,30 @@ def checkout_view(request):
     shipping_fee = Decimal("0")
 
     if request.method == "POST":
+        ip = get_client_ip(request)
+        if check_rate_limit("checkout", ip, limit=10):
+            messages.error(request, "Bạn đã gửi quá nhiều đơn đặt hàng liên tiếp. Vui lòng thử lại sau 10 phút.")
+            cart_items, subtotal_amount, savings = get_cart_items(request)
+            coupon, discount_amount = get_valid_coupon_from_session(request, subtotal_amount, notify=False)
+            total_amount = max(Decimal("0"), subtotal_amount - discount_amount + shipping_fee)
+            return render(
+                request,
+                "shop/checkout.html",
+                {
+                    "form": CheckoutForm(request.POST),
+                    "cart_items": cart_items,
+                    "subtotal_amount": subtotal_amount,
+                    "discount_amount": discount_amount,
+                    "shipping_fee": shipping_fee,
+                    "coupon": coupon,
+                    "savings": savings,
+                    "total_amount": total_amount,
+                    "coupon_form": CouponApplyForm(),
+                },
+                status=429,
+            )
+
+        record_rate_limit_hit("checkout", ip, 600)
         form = CheckoutForm(request.POST)
         if form.is_valid():
             with transaction.atomic():
@@ -829,6 +861,7 @@ def checkout_view(request):
                         atomic_subtotal,
                         user=getattr(request, "user", None),
                         email=form.cleaned_data["email"],
+                        phone=form.cleaned_data["phone"],
                     )
                     if not ok_coupon:
                         _clear_session_coupon(request)
@@ -843,6 +876,13 @@ def checkout_view(request):
                 rand_suffix = secrets.token_hex(4).upper()
                 order_code = f"HD-{now_str}-{rand_suffix}"
 
+                payment_method = form.cleaned_data.get("payment_method") or "cod"
+                if payment_method == "vietqr" and not (
+                    getattr(settings, "VIETQR_BANK_ID", "") and getattr(settings, "VIETQR_ACCOUNT_NO", "")
+                ):
+                    payment_method = "cod"
+                payment_label = dict(Order.PAYMENT_METHOD_CHOICES).get(payment_method, "COD")
+
                 order = Order.objects.create(
                     order_code=order_code,
                     user=request.user if request.user.is_authenticated else None,
@@ -851,6 +891,7 @@ def checkout_view(request):
                     phone=form.cleaned_data["phone"],
                     shipping_address=form.cleaned_data["shipping_address"],
                     customer_note=form.cleaned_data["customer_note"],
+                    payment_method=payment_method,
                     subtotal_amount=atomic_subtotal,
                     coupon=coupon,
                     discount_amount=discount_amount,
@@ -859,6 +900,7 @@ def checkout_view(request):
                     status="pending",
                     tracking_note=(
                         f"Đơn hàng khởi tạo lúc {timezone.localtime().strftime('%H:%M %d/%m/%Y')}. "
+                        f"Thanh toán: {payment_label}. "
                         f"Mã ưu đãi: {coupon.code if coupon else 'Không áp dụng'}. "
                         f"Đang chuyển kho kiểm kê sinh học đóng gói bọc ẩm."
                     ),
@@ -896,7 +938,14 @@ def checkout_view(request):
                 request.session.modified = True
 
                 messages.success(request, f"Chúc mừng bạn! Đơn hàng {order.order_code} đã được đặt thành công.")
-                return render(request, "shop/order_success.html", {"order": order})
+                return render(
+                    request,
+                    "shop/order_success.html",
+                    {
+                        "order": order,
+                        "vietqr_transfer_note": f"AQUAPLANT {order.order_code}",
+                    },
+                )
 
         cart_items, subtotal_amount, savings = get_cart_items(request)
         if not cart_items:
@@ -950,8 +999,10 @@ def _get_status_step(status):
     }.get(status, 1)
 
 
-def _can_view_order_in_tracking(request, order, is_privileged=False, has_verified_email=False, user_email_norm=""):
-    """Chỉ Admin/Staff hoặc chính chủ đơn hàng mới có quyền xem thông tin đơn."""
+def _can_view_order_in_tracking(
+    request, order, is_privileged=False, has_verified_email=False, user_email_norm="", verify_phone=""
+):
+    """Chỉ Admin/Staff, chủ đơn hàng, hoặc khách vãng lai khớp đúng cặp (Mã đơn + SĐT) mới được xem."""
     if is_privileged:
         return True
     if request.user.is_authenticated:
@@ -961,29 +1012,37 @@ def _can_view_order_in_tracking(request, order, is_privileged=False, has_verifie
             return True
         return False
     recent_codes = request.session.get("recent_order_codes") or []
-    return order.user_id is None and order.order_code in recent_codes
+    if order.user_id is None and order.order_code in recent_codes:
+        return True
+    if order.user_id is None and verify_phone:
+        norm_in = normalize_phone(verify_phone)
+        norm_order = normalize_phone(order.phone)
+        if len(norm_in) >= 9 and norm_in == norm_order:
+            return True
+    return False
 
 
 def order_tracking_view(request):
     """
     Tra cứu trạng thái đơn hàng theo phân quyền nghiêm ngặt:
-    - Chỉ Admin/Staff hoặc chính chủ đơn hàng (đã đăng nhập đúng tài khoản, email đã xác thực với đơn khách,
-      hoặc đúng phiên trình duyệt vừa đặt đơn khách) mới được phép xem.
-    - Tài khoản thường khác hoặc người dùng ngoài phiên gửi link trực tiếp đều không thấy dữ liệu đơn
-      và nhận thông báo trung lập chống dò mã đơn (anti-enumeration).
+    - Admin/Staff: tra cứu mọi đơn theo mã hoặc SĐT.
+    - Khách đã đăng nhập: tra cứu đơn thuộc tài khoản của mình hoặc email đã xác thực.
+    - Khách không đăng ký: xem được trong cùng phiên đặt hàng, hoặc khi nhập đúng đồng thời
+      cặp (Mã đơn HD-... + Số điện thoại đặt hàng) trên mọi thiết bị.
     """
     found_orders = []
     keyword = (request.GET.get("keyword") or request.GET.get("q") or "").strip()
+    verify_phone = (request.GET.get("phone") or "").strip()
 
     if keyword:
         ip = get_client_ip(request)
         if check_rate_limit("order_tracking", ip, limit=20):
             messages.error(request, "Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau 5 phút.")
-            form = OrderTrackingForm(initial={"keyword": keyword})
+            form = OrderTrackingForm(initial={"keyword": keyword, "phone": verify_phone})
             return render(
                 request,
                 "shop/order_tracking.html",
-                {"form": form, "found_orders": [], "keyword": keyword},
+                {"form": form, "found_orders": [], "keyword": keyword, "verify_phone": verify_phone},
                 status=429,
             )
         record_rate_limit_hit("order_tracking", ip, 300)
@@ -1039,7 +1098,7 @@ def order_tracking_view(request):
             if is_order_code:
                 orders = Order.objects.filter(order_code__iexact=keyword).prefetch_related("items__product")
                 for o in orders:
-                    if _can_view_order_in_tracking(request, o):
+                    if _can_view_order_in_tracking(request, o, verify_phone=verify_phone):
                         o.is_owner = True
                         o.status_step = _get_status_step(o.status)
                         found_orders.append(o)
@@ -1047,8 +1106,8 @@ def order_tracking_view(request):
                     messages.info(
                         request,
                         (
-                            "Không tìm thấy đơn hàng thuộc quyền truy cập của bạn. Vui lòng đăng nhập tài "
-                            "khoản đã đặt đơn để xem chi tiết đơn hàng."
+                            "Không tìm thấy đơn hàng khớp thông tin. Nếu bạn mua không cần tài khoản trên thiết bị khác, "
+                            "vui lòng nhập đúng Mã đơn hàng kèm Số điện thoại đặt hàng (hoặc đăng nhập tài khoản đặt đơn)."
                         ),
                     )
             else:
@@ -1056,14 +1115,15 @@ def order_tracking_view(request):
                     request,
                     (
                         "Để bảo vệ quyền riêng tư, chỉ quản trị viên và chủ đơn hàng mới được xem đơn "
-                        "hàng. Vui lòng đăng nhập tài khoản của bạn để tra cứu."
+                        "hàng. Vui lòng nhập Mã đơn + Số điện thoại đặt hàng hoặc đăng nhập tài khoản của bạn để tra cứu."
                     ),
                 )
 
-    form = OrderTrackingForm(initial={"keyword": keyword})
+    form = OrderTrackingForm(initial={"keyword": keyword, "phone": verify_phone})
     context = {
         "form": form,
         "keyword": keyword,
+        "verify_phone": verify_phone,
         "found_orders": found_orders,
     }
     return render(request, "shop/order_tracking.html", context)
@@ -1073,17 +1133,25 @@ def order_tracking_view(request):
 # 7. PHÂN HỆ TÀI KHOẢN (AUTH & PROFILE VIEWS)
 # ------------------------------------------------------------------------------
 def register_view(request):
-    """Đăng ký tài khoản khách hàng mới."""
+    """Đăng ký tài khoản khách hàng mới (kèm Rate Limiting chống spam)."""
     if request.user.is_authenticated:
         return redirect("home")
 
     if request.method == "POST":
+        ip = get_client_ip(request)
+        if check_rate_limit("register", ip, limit=5):
+            messages.error(request, "Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 10 phút.")
+            form = RegisterForm(request.POST)
+            return render(request, "shop/register.html", {"form": form}, status=429)
+
         form = RegisterForm(request.POST)
         if form.is_valid():
+            record_rate_limit_hit("register", ip, 600)
             user = form.save()
             login(request, user)
             messages.success(request, f"Chào mừng {user.username}! Bạn đã đăng ký tài khoản thành công.")
             return redirect("home")
+        record_rate_limit_hit("register", ip, 600)
     else:
         form = RegisterForm()
 
@@ -1183,22 +1251,14 @@ def profile_view(request):
     return render(request, "shop/profile.html", context)
 
 
-def _otp_cache_key(email_norm):
-    """Sinh khóa cache an toàn (băm SHA-256) theo email đã chuẩn hóa."""
-    digest = hashlib.sha256((email_norm or "").strip().lower().encode("utf-8")).hexdigest()
-    return f"pwd_otp:{digest}"
-
-
-def _clear_reset_otp(email_norm):
-    """Xóa mã OTP đặt lại mật khẩu khỏi cache."""
-    if email_norm:
-        cache.delete(_otp_cache_key(email_norm))
+_otp_cache_key = otp_cache_key
+_clear_reset_otp = clear_reset_otp
 
 
 def _generate_and_store_reset_otp(user):
     """
     Sinh mã OTP 6 chữ số ngẫu nhiên an toàn và chỉ lưu dạng băm (salt + SHA-256) vào cache.
-    Không lưu OTP dạng rõ vào cache hay nhật ký hệ thống.
+    Cố định mốc expires_at để không gia hạn TTL khi nhập sai.
     """
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     salt = secrets.token_hex(16)
@@ -1209,8 +1269,9 @@ def _generate_and_store_reset_otp(user):
         "salt": salt,
         "otp_hash": otp_hash,
         "attempts": 0,
+        "expires_at": time.time() + ttl,
     }
-    cache.set(_otp_cache_key(user.email), payload, timeout=ttl)
+    cache.set(otp_cache_key(user.email), payload, timeout=ttl)
     return otp_code
 
 
@@ -1218,11 +1279,17 @@ def _verify_reset_otp(email_norm, otp_code):
     """
     Xác thực mã OTP 6 số cho email tương ứng.
     Trả về (user, None) nếu hợp lệ, ngược lại trả về (None, thông báo lỗi).
-    Hủy mã sau tối đa 5 lần nhập sai.
+    Hủy mã sau tối đa 5 lần nhập sai và giữ nguyên thời hạn hết hạn ban đầu.
     """
-    key = _otp_cache_key(email_norm)
+    key = otp_cache_key(email_norm)
     payload = cache.get(key)
     if not isinstance(payload, dict):
+        return None, "Mã xác nhận không đúng hoặc đã hết hạn."
+
+    now = time.time()
+    expires_at = float(payload.get("expires_at") or 0)
+    if expires_at and now >= expires_at:
+        cache.delete(key)
         return None, "Mã xác nhận không đúng hoặc đã hết hạn."
 
     attempts = int(payload.get("attempts") or 0)
@@ -1240,8 +1307,11 @@ def _verify_reset_otp(email_norm, otp_code):
             cache.delete(key)
             return None, "Mã xác nhận đã bị hủy do nhập sai quá nhiều lần. Vui lòng yêu cầu mã mới."
         payload["attempts"] = attempts
-        ttl = getattr(settings, "PASSWORD_RESET_OTP_TIMEOUT", 600)
-        cache.set(key, payload, timeout=ttl)
+        remaining_ttl = int(expires_at - now) if expires_at else getattr(settings, "PASSWORD_RESET_OTP_TIMEOUT", 600)
+        if remaining_ttl <= 0:
+            cache.delete(key)
+            return None, "Mã xác nhận không đúng hoặc đã hết hạn."
+        cache.set(key, payload, timeout=remaining_ttl)
         return None, f"Mã xác nhận chưa chính xác (còn {5 - attempts} lần thử)."
 
     user = User.objects.select_related("profile").filter(pk=payload.get("user_id"), is_active=True).first()

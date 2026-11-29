@@ -34,7 +34,9 @@
                 <span class="sm:hidden">Cây thuần nước · Đổi trả 24H</span>
             </div>
             <div class="flex items-center gap-3 text-slate-600 flex-shrink-0 ml-2">
-                <span><i class="fa-solid fa-phone text-[#3D6B4E]" aria-hidden="true"></i> 1900-6868</span>
+                <a href="tel:{{ shop_hotline_tel }}" class="hover:text-[#2F5C3E] transition font-semibold">
+                    <i class="fa-solid fa-phone text-[#3D6B4E]" aria-hidden="true"></i> {{ shop_hotline }}
+                </a>
             </div>
         </div>
     </div>
@@ -231,7 +233,7 @@
     </div>
 
     <!-- 3. NỘI DUNG CHÍNH (MAIN CONTENT) -->
-    <main id="main-content" tabindex="-1" class="flex-grow max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-6 focus:outline-none">
+    <main id="main-content" tabindex="-1" class="flex-grow min-w-0 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-6 focus:outline-none">
         {% block content %}{% endblock %}
     </main>
 
@@ -262,13 +264,43 @@
             </div>
             <div>
                 <h2 class="font-bold text-slate-800 text-sm mb-2">Hỗ Trợ Khách Hàng</h2>
-                <p class="text-[11px]"><i class="fa-solid fa-phone text-[#3D6B4E] mr-1" aria-hidden="true"></i> Hotline: 1900-6868</p>
+                <p class="text-[11px]">
+                    <i class="fa-solid fa-phone text-[#3D6B4E] mr-1" aria-hidden="true"></i> Hotline:
+                    <a href="tel:{{ shop_hotline_tel }}" class="font-semibold hover:text-[#2F5C3E] hover:underline">{{ shop_hotline }}</a>
+                </p>
+                {% if shop_zalo_url %}
+                <p class="mt-1 text-[11px]">
+                    <i class="fa-solid fa-comments text-[#0068FF] mr-1" aria-hidden="true"></i> Zalo tư vấn:
+                    <a href="{{ shop_zalo_url }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-[#0054CC] hover:underline">Nhắn tin trực tiếp</a>
+                </p>
+                {% endif %}
                 <p class="mt-1 text-[11px]"><i class="fa-solid fa-location-dot text-[#3D6B4E] mr-1" aria-hidden="true"></i> Địa chỉ: 227 Nguyễn Văn Cừ, Quận 5, TP.HCM</p>
             </div>
         </div>
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 pt-4 border-t border-slate-100 text-center text-slate-600 text-[11px]">
-            &copy; 2026 AquaPlant &middot; Hệ Thống Website Thương Mại Điện Tử Cây Thủy Sinh &middot; ĐHQG-HCM
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 pt-4 pb-16 sm:pb-0 border-t border-slate-100 text-center text-slate-600 text-[11px] space-y-1">
+            <p>&copy; 2026 AquaPlant &middot; Hệ Thống Website Thương Mại Điện Tử Cây Thủy Sinh &middot; ĐHQG-HCM</p>
+            <p class="text-[10px] text-slate-500">Website phục vụ mục đích học tập &amp; đồ án môn học, không kinh doanh thương mại.</p>
         </div>
     </footer>
+
+    <!-- Nút Nổi Liên Hệ Nhanh (Zalo & Hotline) -->
+    <div class="fixed bottom-4 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-center gap-2.5" aria-label="Liên hệ tư vấn nhanh">
+        {% if shop_zalo_url %}
+        <a href="{{ shop_zalo_url }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           title="Nhắn Zalo tư vấn AquaPlant"
+           aria-label="Nhắn Zalo tư vấn AquaPlant"
+           class="w-12 h-12 rounded-full bg-[#0068FF] hover:bg-[#0054CC] text-white shadow-lg border-2 border-white flex items-center justify-center text-xs font-black tracking-tight leading-none transition">
+            Zalo
+        </a>
+        {% endif %}
+        <a href="tel:{{ shop_hotline_tel }}"
+           title="Gọi hotline {{ shop_hotline }}"
+           aria-label="Gọi hotline {{ shop_hotline }}"
+           class="w-12 h-12 rounded-full bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white shadow-lg border-2 border-white flex items-center justify-center text-base transition">
+            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+        </a>
+    </div>
 </body>
 </html>

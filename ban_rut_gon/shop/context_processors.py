@@ -7,6 +7,7 @@
 # 3. is_django_admin: Cờ kiểm tra quyền vào /admin/ (is_staff hoặc is_superuser).
 # ==============================================================================
 
+from django.conf import settings
 from .models import Product, ProductVariant
 from .security import get_user_role, is_staff_or_admin
 
@@ -78,4 +79,10 @@ def cart_count(request):
         "is_admin_or_staff": is_admin_or_staff,
         "is_django_admin": is_django_admin,
         "user_role": user_role,
+        "shop_zalo_url": getattr(settings, "SHOP_ZALO_URL", ""),
+        "shop_hotline": getattr(settings, "SHOP_HOTLINE", "1900-3667"),
+        "shop_hotline_tel": getattr(settings, "SHOP_HOTLINE_TEL", "19003667"),
+        "vietqr_enabled": bool(
+            getattr(settings, "VIETQR_BANK_ID", "") and getattr(settings, "VIETQR_ACCOUNT_NO", "")
+        ),
     }

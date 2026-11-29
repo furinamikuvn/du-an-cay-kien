@@ -780,7 +780,7 @@ def render_tank_preview_with_agnes(
                 if b64_str.startswith("data:") and ";base64," in b64_str:
                     header_part, b64_str = b64_str.split(";base64,", 1)
                     mime_candidate = header_part.replace("data:", "").strip().lower()
-                    if mime_candidate.startswith("image/"):
+                    if mime_candidate in {"image/jpeg", "image/png", "image/webp"}:
                         mime_type = mime_candidate
                 return b64_str, mime_type, model_name
 
@@ -790,7 +790,7 @@ def render_tank_preview_with_agnes(
                 if img_resp.status_code != 200:
                     raise RuntimeError(f"Không tải được ảnh kết quả từ Agnes (HTTP {img_resp.status_code}).")
                 ctype = (img_resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-                mime_type = ctype if ctype.startswith("image/") else "image/jpeg"
+                mime_type = ctype if ctype in {"image/jpeg", "image/png", "image/webp"} else "image/jpeg"
                 return base64.b64encode(img_resp.content).decode("utf-8"), mime_type, model_name
 
             raise ValueError("Phản hồi Agnes AI thiếu cả b64_json và URL ảnh hợp lệ.")
