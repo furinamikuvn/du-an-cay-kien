@@ -87,7 +87,9 @@ else:
         }
     }
 
-# Thiết lập Email gửi mã OTP & Token đặt lại mật khẩu (Console ở local/fallback, Resend API hoặc SMTP ở Production)
+# Thiết lập Email gửi mã OTP & Token đặt lại mật khẩu (HTTPS Webhook / Resend API / SMTP / Console local)
+EMAIL_WEBHOOK_URL = os.environ.get("EMAIL_WEBHOOK_URL", "").strip()
+EMAIL_WEBHOOK_SECRET = os.environ.get("EMAIL_WEBHOOK_SECRET", "").strip()
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 if os.environ.get("EMAIL_HOST"):
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -96,7 +98,7 @@ if os.environ.get("EMAIL_HOST"):
     EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
     EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
     EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").replace(" ", "")
     EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", 10))
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

@@ -1,5 +1,5 @@
 """
-Tiện ích gửi Email cho AquaPlant Shop (hỗ trợ Resend HTTPS API và Django SMTP).
+Tiện ích gửi Email cho AquaPlant Shop (hỗ trợ HTTPS Webhook, Resend API và Django SMTP).
 """
 
 import logging
@@ -13,7 +13,9 @@ logger = logging.getLogger(__name__)
 
 
 def is_email_delivery_configured():
-    """Kiểm tra hệ thống đã sẵn sàng gửi email (Resend API, SMTP hoặc Console khi DEBUG)."""
+    """Kiểm tra hệ thống đã sẵn sàng gửi email (HTTPS Webhook, Resend API, SMTP hoặc Console khi DEBUG)."""
+    if getattr(settings, "EMAIL_WEBHOOK_URL", "").strip():
+        return True
     if getattr(settings, "RESEND_API_KEY", "").strip():
         return True
     if settings.EMAIL_BACKEND != "django.core.mail.backends.console.EmailBackend":
@@ -21,11 +23,65 @@ def is_email_delivery_configured():
     return bool(settings.DEBUG)
 
 
+def _send_via_webhook(webhook_url, webhook_secret, subject, text_body, recipient_email, html_body=None):
+    """Gửi email qua HTTPS Webhook (ví dụ Google Apps Script Web App chạy cổng 443)."""
+    if not settings.DEBUG and not webhook_url.lower().startswith("https://"):
+        logger.warning("Email webhook URL rejected in production because it does not use HTTPS.")
+        return False
+
+    payload = {
+        "secret": webhook_secret,
+        "to": recipient_email,
+        "subject": subject,
+        "text": text_body,
+        "html": html_body or "",
+        "from_name": "AquaPlant Shop",
+    }
+    try:
+        resp = requests.post(
+            webhook_url,
+            json=payload,
+            timeout=15,
+            allow_redirects=True,
+        )
+    except requests.RequestException as exc:
+        logger.warning("Email webhook request failed: %s", exc.__class__.__name__)
+        return False
+
+    if not (200 <= resp.status_code < 300):
+        logger.warning("Email webhook returned status %s.", resp.status_code)
+        return False
+
+    try:
+        data = resp.json()
+    except ValueError:
+        logger.warning("Email webhook returned non-JSON response (check Web App 'Anyone' access setting).")
+        return False
+
+    if isinstance(data, dict) and data.get("ok") is True:
+        return True
+
+    logger.warning("Email webhook rejected delivery.")
+    return False
+
+
 def send_shop_email(subject, text_body, recipient_email, html_body=None):
     """
-    Gửi email qua Resend HTTPS API (ưu tiên nếu có RESEND_API_KEY) hoặc Django EMAIL_BACKEND.
+    Gửi email qua HTTPS Webhook (ưu tiên), Resend HTTPS API hoặc Django EMAIL_BACKEND.
     Trả về True nếu gửi thành công, False nếu chưa cấu hình hoặc gửi thất bại.
     """
+    webhook_url = getattr(settings, "EMAIL_WEBHOOK_URL", "").strip()
+    if webhook_url:
+        webhook_secret = getattr(settings, "EMAIL_WEBHOOK_SECRET", "").strip()
+        return _send_via_webhook(
+            webhook_url=webhook_url,
+            webhook_secret=webhook_secret,
+            subject=subject,
+            text_body=text_body,
+            recipient_email=recipient_email,
+            html_body=html_body,
+        )
+
     resend_key = getattr(settings, "RESEND_API_KEY", "").strip()
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "AquaPlant Shop <no-reply@aquaplant.local>")
 

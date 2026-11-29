@@ -2362,9 +2362,45 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(len(mail.outbox), 0)
         self.assertIsNone(dj_cache.get(_otp_cache_key("staff27@example.com")))
 
-        # 6. Tầng mailer: ưu tiên Resend API khi có RESEND_API_KEY & chặn console ở Production (not DEBUG)
+        # 6. Tầng mailer: ưu tiên HTTPS Webhook (Google Apps Script), Resend API & chặn console ở Production
         with (
-            override_settings(RESEND_API_KEY="re_test_key_123", DEFAULT_FROM_EMAIL="AquaPlant <no-reply@test.vn>"),
+            override_settings(
+                DEBUG=False,
+                EMAIL_WEBHOOK_URL="https://script.google.com/macros/s/demo/exec",
+                EMAIL_WEBHOOK_SECRET="sec-27",
+                RESEND_API_KEY="",
+            ),
+            patch("shop.mailer.requests.post") as mock_hook,
+        ):
+            mock_hook.return_value = SimpleNamespace(status_code=200, json=lambda: {"ok": True})
+            self.assertTrue(is_email_delivery_configured())
+            self.assertTrue(send_shop_email("Chủ đề", "Nội dung", customer.email, "<p>OTP</p>"))
+            hook_kwargs = mock_hook.call_args.kwargs
+            self.assertEqual(hook_kwargs["json"]["secret"], "sec-27")
+            self.assertEqual(hook_kwargs["json"]["to"], customer.email)
+
+            mock_hook.return_value = SimpleNamespace(
+                status_code=200,
+                json=lambda: (_ for _ in ()).throw(ValueError("Not JSON")),
+            )
+            self.assertFalse(send_shop_email("Chủ đề", "Nội dung", customer.email))
+
+            mock_hook.return_value = SimpleNamespace(status_code=200, json=lambda: {"ok": False})
+            self.assertFalse(send_shop_email("Chủ đề", "Nội dung", customer.email))
+
+        with override_settings(
+            DEBUG=False,
+            EMAIL_WEBHOOK_URL="http://insecure.example.com/hook",
+            EMAIL_WEBHOOK_SECRET="sec-27",
+        ):
+            self.assertFalse(send_shop_email("Chủ đề", "Nội dung", customer.email))
+
+        with (
+            override_settings(
+                EMAIL_WEBHOOK_URL="",
+                RESEND_API_KEY="re_test_key_123",
+                DEFAULT_FROM_EMAIL="AquaPlant <no-reply@test.vn>",
+            ),
             patch("shop.mailer.requests.post") as mock_resend,
         ):
             mock_resend.return_value = SimpleNamespace(status_code=200)
@@ -2377,6 +2413,7 @@ class AquaPlantShopTest(TestCase):
 
         with override_settings(
             DEBUG=False,
+            EMAIL_WEBHOOK_URL="",
             RESEND_API_KEY="",
             EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend",
         ):
