@@ -1,269 +1,221 @@
-# 🌿 AQUAPLANT - HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ CÂY THỦY SINH
+# 🌿 AQUAPLANT - MÃ NGUỒN CHÍNH THỨC (`ban_rut_gon/`)
 
-> **Đồ án môn học:** Phát triển Hệ thống Web bán hàng Thực vật Thủy sinh  
-> **Đơn vị thực hiện:** Nhóm X 26CTT2 - Trường Đại Học Khoa Học Tự Nhiên, ĐHQG-HCM  
-> **Frontend:** HTML5, CSS3, JavaScript, Tailwind CSS  
-> **Backend:** Python (Django)  
-> **Database:** SQLite 3 (đang dùng demo thử nghiệm)  
-> **Mã nguồn GitHub:** [https://github.com/bamre990/du-an-cay-kien](https://github.com/bamre990/du-an-cay-kien)
+> **Đồ án môn học:** Nhập môn Công nghệ thông tin — Xây dựng Website Bán Hàng Thực Vật Thủy Sinh  
+> **Đơn vị thực hiện:** Nhóm lớp `26CTT2` — Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM  
+> **Giảng viên hướng dẫn:** Tiết Gia Hồng  
+> **Website chạy thử trực tuyến:** [https://du-an-cay-kien.onrender.com/](https://du-an-cay-kien.onrender.com/)  
+> **Kho mã nguồn GitHub:** [https://github.com/furinamikuvn/du-an-cay-kien](https://github.com/furinamikuvn/du-an-cay-kien)  
+> **Frontend:** HTML5, Vanilla JavaScript, Tailwind CSS v3 biên dịch tĩnh (~34 KB), ảnh WebP  
+> **Backend:** Python 3.12, Django, Gunicorn, WhiteNoise, Pydantic, Pillow, Requests  
+> **Cơ sở dữ liệu & Cache:** SQLite 3 (local) / PostgreSQL SSL (Render) + DatabaseCache (`aquaplant_cache_table`) / RedisCache  
+> **Tích hợp ngoài:** Google Gemini Multimodal (`google-genai`), Agnes AI Image, VietQR Quick Link (`qr_only`), Email đa kênh (HTTPS Webhook / Resend API / SMTP)
 
 ---
 
 ## 📋 MỤC LỤC
 1. [Yêu cầu hệ thống tiên quyết](#1-yêu-cầu-hệ-thống-tiên-quyết)
-2. [Hướng dẫn cài đặt từ A đến Z (Dành cho thành viên mới)](#2-hướng-dẫn-cài-đặt-từ-a-đến-z)
-3. [Nạp cơ sở dữ liệu mẫu ban đầu](#3-nạp-cơ-sở-dữ-liệu-mẫu-ban-đầu)
-4. [Khởi chạy máy chủ phát triển](#4-khởi-chạy-máy-chủ-phát-triển)
-5. [Danh sách tài khoản thử nghiệm phân quyền](#5-danh-sách-tài-khoản-thử-nghiệm-phân-quyền)
-6. [Cấu trúc mã nguồn dự án](#6-cấu-trúc-mã-nguồn-dự-án)
-7. [Các chức năng nghiệp vụ đã thiết kế và cài đặt](#7-các-chức-năng-nghiệp-vụ-đã-thiết-kế-và-cài-đặt)
-8. [Quy chuẩn mã hóa & Tự động hóa](#8-quy-chuẩn-mã-hóa--tự-động-hóa)
-9. [Xử lý lỗi thường gặp (Troubleshooting FAQ)](#9-xử-lý-lỗi-thường-gặp-troubleshooting-faq)
-10. [Nguồn gốc tài nguyên hình ảnh & Bản quyền (Image Attribution)](#10-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền-image-attribution)
+2. [Hướng dẫn cài đặt & khởi chạy từ thư mục `ban_rut_gon/`](#2-hướng-dẫn-cài-đặt--khởi-chạy-từ-thư-mục-ban_rut_gon)
+3. [Biến môi trường cấu hình](#3-biến-môi-trường-cấu-hình)
+4. [Tài khoản thử nghiệm & quy tắc bảo mật](#4-tài-khoản-thử-nghiệm--quy-tắc-bảo-mật)
+5. [Cấu trúc mã nguồn trong `ban_rut_gon/`](#5-cấu-trúc-mã-nguồn-trong-ban_rut_gon)
+6. [Các tính năng đã cài đặt](#6-các-tính-năng-đã-cài-đặt)
+7. [Kiểm thử tự động & Quy chuẩn mã hóa](#7-kiểm-thử-tự-động--quy-chuẩn-mã-hóa)
+8. [Triển khai trên Render](#8-triển-khai-trên-render)
+9. [Xử lý lỗi thường gặp](#9-xử-lý-lỗi-thường-gặp)
+10. [Nguồn gốc tài nguyên hình ảnh & Bản quyền](#10-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền)
 
 ---
 
 ## 1. YÊU CẦU HỆ THỐNG TIÊN QUYẾT
 
-Trước khi bắt đầu, hãy đảm bảo máy tính của bạn đã cài đặt các công cụ sau:
-
-| Công cụ | Phiên bản yêu cầu | Cách kiểm tra trên Terminal |
+| Công cụ | Phiên bản yêu cầu | Cách kiểm tra |
 |---|---|---|
-| **Python** | 3.10 trở lên *(khuyên dùng 3.11 hoặc 3.12)* | `python --version` hoặc `python3 --version` |
+| **Python** | 3.10 trở lên *(Production dùng `3.12.7`)* | `python --version` hoặc `python3 --version` |
 | **Git** | 2.30 trở lên | `git --version` |
-| **Trình duyệt web** | Google Chrome, Microsoft Edge, hoặc Firefox bản mới nhất | Đã cài sẵn trên máy |
-
-> 💡 **Lưu ý cho người dùng Windows:** Khi cài đặt Python, nhớ tích chọn vào ô **"Add python.exe to PATH"** ở bước đầu tiên.
+| **Trình duyệt web** | Chrome, Edge hoặc Firefox bản mới nhất | Đã cài sẵn trên máy |
 
 ---
 
-## 2. HƯỚNG DẪN CÀI ĐẶT TỪ A ĐẾN Z
+## 2. HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY TỪ THƯ MỤC `ban_rut_gon/`
 
-Thực hiện lần lượt các bước sau trong cửa sổ dòng lệnh (**PowerShell / Terminal**):
-
-### Bước 1: Sao chép (Clone) mã nguồn về máy
+### Bước 1: Sao chép mã nguồn và chuyển vào `ban_rut_gon/`
 ```bash
-git clone https://github.com/bamre990/du-an-cay-kien.git
-cd du-an-cay-kien
+git clone https://github.com/furinamikuvn/du-an-cay-kien.git
+cd du-an-cay-kien/ban_rut_gon
 ```
 
----
-
-### Bước 2: Tạo và kích hoạt môi trường ảo (Virtual Environment)
-Môi trường ảo giúp cô lập các thư viện của dự án, tránh xung đột với các phần mềm Python khác trên máy:
-
-* **Trên Windows (PowerShell):**
+### Bước 2: Tạo và kích hoạt môi trường ảo (`venv`)
+* **Windows (PowerShell):**
   ```powershell
   python -m venv venv
   .\venv\Scripts\Activate.ps1
   ```
-  *(Nếu gặp thông báo lỗi màu đỏ về `Execution_Policies`, hãy chạy lệnh: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` rồi chạy lại lệnh kích hoạt trên).*
-
-* **Trên macOS / Linux:**
+* **macOS / Linux:**
   ```bash
   python3 -m venv venv
   source venv/bin/activate
   ```
 
-*(Khi kích hoạt thành công, bạn sẽ thấy tiền tố `(venv)` xuất hiện ở đầu dòng lệnh).*
-
----
-
-### Bước 3: Cài đặt các thư viện phụ thuộc
-Chạy lệnh sau để cài đặt Django và Pillow:
+### Bước 3: Cài đặt thư viện
 ```bash
 pip install -r requirements.txt
+# Tùy chọn nếu chạy kiểm tra định dạng & lint cục bộ:
+pip install -r requirements-dev.txt
 ```
 
----
-
-## 3. NẠP CƠ SỞ DỮ LIỆU MẪU BAN ĐẦU
-
-Dự án đã tích hợp sẵn kịch bản nạp dữ liệu tự động `seed_data.py`. Bạn chỉ cần thực hiện 2 lệnh:
-
-### 1. Khởi tạo cấu trúc bảng dữ liệu:
+### Bước 4: Khởi tạo CSDL, bảng Cache và dữ liệu mẫu
 ```bash
 python manage.py migrate
-```
-
-### 2. Nạp dữ liệu danh mục, sản phẩm cây cảnh, đánh giá và đơn hàng mẫu:
-```bash
+python manage.py createcachetable
 python seed_data.py
 ```
-*(Kịch bản sẽ tự động tạo sẵn tài khoản Admin `admin / admin123`, tài khoản Khách hàng `khachhang / 123456`, 4 danh mục cây cảnh, 5 loài cây thủy sinh phổ biến, các đánh giá nhận xét và 1 đơn hàng mẫu `HD-20261108-8888`).*
 
----
-
-## 4. KHỞI CHẠY MÁY CHỦ PHÁT TRIỂN
-
-Chạy lệnh bật server trên cổng phát triển **8081** *(hoặc cổng độc lập bất kỳ)*:
-
+### Bước 5: Bật máy chủ phát triển
 ```bash
-python manage.py runserver 8081
+python manage.py runserver 8080
 ```
-
-Mở trình duyệt web và truy cập các liên kết:
-* **Trang chủ cửa hàng:** [http://127.0.0.1:8081/](http://127.0.0.1:8081/)
-* **Giỏ hàng mua sắm:** [http://127.0.0.1:8081/cart/](http://127.0.0.1:8081/cart/)
-* **Tra cứu tiến độ đơn hàng:** [http://127.0.0.1:8081/tra-cuu-don-hang/](http://127.0.0.1:8081/tra-cuu-don-hang/)
-* **Đăng nhập thành viên:** [http://127.0.0.1:8081/dang-nhap/](http://127.0.0.1:8081/dang-nhap/)
-* **Đăng ký tài khoản mới:** [http://127.0.0.1:8081/dang-ky/](http://127.0.0.1:8081/dang-ky/)
-* **Trang quản trị Django Admin:** [http://127.0.0.1:8081/admin/](http://127.0.0.1:8081/admin/)
+Các đường dẫn truy cập nhanh:
+* **Trang chủ cửa hàng:** `http://127.0.0.1:8080/`
+* **Trợ lý AI quét góc bàn & chọn cây:** `http://127.0.0.1:8080/tro-ly-chon-cay/`
+* **Tính số lượng cây theo đáy bể:** `http://127.0.0.1:8080/tinh-so-luong-cay/`
+* **Combo 10 bố cục hồ mẫu:** `http://127.0.0.1:8080/bo-cuc-mau/`
+* **Giỏ hàng & áp mã ưu đãi:** `http://127.0.0.1:8080/cart/` (hoặc `/gio-hang/`)
+* **Đặt hàng COD / VietQR:** `http://127.0.0.1:8080/checkout/`
+* **Tra cứu đơn hàng 2 yếu tố:** `http://127.0.0.1:8080/tra-cuu-don-hang/`
+* **Cẩm nang thủy sinh & FAQ:** `http://127.0.0.1:8080/cam-nang/` và `http://127.0.0.1:8080/hoi-dap-faq/`
+* **Bảng điều hành kho FIFO (Staff/Admin):** `http://127.0.0.1:8080/staff/dashboard/`
+* **Django Admin Việt hóa:** `http://127.0.0.1:8080/admin/`
 
 ---
 
-## 5. DANH SÁCH TÀI KHOẢN THỬ NGHIỆM PHÂN QUYỀN
+## 3. BIẾN MÔI TRƯỜNG CẤU HÌNH
 
-Hệ thống hỗ trợ phân quyền chặt chẽ theo vai trò (Role-Based Access Control):
+| Nhóm biến | Tên biến chính | Ý nghĩa |
+|---|---|---|
+| **Hệ thống & CSDL** | `SECRET_KEY`, `DEBUG`, `DATABASE_URL`, `REDIS_URL` | Khóa phiên Django, gỡ lỗi, PostgreSQL SSL và Redis tùy chọn |
+| **Mật khẩu Production** | `ADMIN_PASSWORD`, `STAFF_PASSWORD` | Bắt buộc (`>= 8` ký tự, không dùng mật khẩu yếu) khi chạy trên Render |
+| **Trợ lý AI** | `GEMINI_API_KEY`, `AGNES_API_KEY`, `GEMINI_VISION_MODEL`, `AI_SCAN_DAILY_CAP`, `AI_RENDER_DAILY_CAP` | Quét ảnh góc bàn (`gemini-4-hydrogen` / `gemini-3.8-flash`) & ghép ảnh phối cảnh bể |
+| **Email OTP 6 số** | `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Gửi OTP & link đặt lại mật khẩu qua Webhook HTTPS, Resend API hoặc SMTP |
+| **Thanh toán & Liên hệ** | `VIETQR_BANK_ID`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`, `VIETQR_TEMPLATE`, `SHOP_ZALO_URL`, `SHOP_HOTLINE` | Sinh mã VietQR `qr_only` và cấu hình nút tròn Zalo/Hotline (`1900-3667`) |
 
-| Loại tài khoản | Tên đăng nhập | Mật khẩu | Quyền hạn & Chức năng |
+---
+
+## 4. TÀI KHOẢN THỬ NGHIỆM & QUY TẮC BẢO MẬT
+
+| Loại tài khoản | Tên đăng nhập | Mật khẩu cục bộ (`DEBUG=True`) | Quyền hạn |
 |---|---|---|---|
-| **Quản trị viên (Admin / Superuser)** | `admin` | `admin123` | Quản lý toàn bộ danh mục, sản phẩm cây cảnh, đổi trạng thái đơn hàng và kiểm duyệt đánh giá trên Django Admin. |
-| **Khách hàng mẫu (Customer)** | `khachhang` | `123456` | Mua hàng, xem lịch sử đơn đã đặt, gửi đánh giá phản hồi sản phẩm. |
-| **Khách hàng mới (Tự do)** | Tự đăng ký tại `/dang-ky/` | Tự chọn | Tự do đăng ký, đăng nhập và đặt hàng như người dùng thực tế. |
+| **Quản trị viên (Admin)** | `admin` | `admin123` *(chỉ tạo khi chạy local)* | Quản trị toàn bộ Django Admin (`/admin/`), `/staff/dashboard/`, đơn hàng và lô kho |
+| **Nhân viên kho (Staff)** | `nhanvien` | `nhanvien123` *(chỉ tạo khi chạy local)* | Mở `/staff/dashboard/`, đổi trạng thái đơn, giám sát lô cách ly FIFO, in phiếu đóng gói |
+| **Khách hàng mẫu** | `khachhang` | `123456` *(chỉ tạo khi chạy local)* | Đặt hàng, cập nhật hồ sơ, xem `/don-hang-cua-toi/`, gửi đánh giá sản phẩm |
+
+> 🔒 **Quy tắc Production:** Khi `RENDER` tồn tại trong biến môi trường, `seed_data.py` sẽ báo lỗi nếu `ADMIN_PASSWORD` hoặc `STAFF_PASSWORD` bị bỏ trống hoặc thuộc danh sách mật khẩu yếu. Không lưu bất kỳ bí mật, API key hay số tài khoản thực nào vào mã nguồn.
 
 ---
 
-## 6. CẤU TRÚC MÃ NGUỒN DỰ ÁN
-
-Sơ đồ cấu trúc thư mục chuẩn mực được phân tách rõ ràng giữa tầng giao diện người dùng và tầng xử lý nghiệp vụ máy chủ:
+## 5. CẤU TRÚC MÃ NGUỒN TRONG `ban_rut_gon/`
 
 ```text
-du-an-cay-kien/
-├── config/                        # Cấu hình dự án Django (settings.py, urls.py, wsgi.py)
-├── shop/                          # Ứng dụng thương mại điện tử chính
-│   ├── models.py                  # 5 bảng CSDL quan hệ (Category, Product, Order, OrderItem, ProductReview)
-│   ├── views.py                   # Toàn bộ hàm xử lý logic nghiệp vụ có chú thích tiếng Việt chi tiết
-│   ├── forms.py                   # Biểu mẫu kiểm tra hợp lệ dữ liệu (Order, Register, Review)
-│   ├── urls.py                    # Bản đồ định tuyến URL chi tiết
-│   ├── admin.py                   # Quản trị Django Admin tùy biến xem trước ảnh thu nhỏ (thumbnail)
-│   ├── context_processors.py      # Bộ đếm giỏ hàng phiên thời gian thực
-│   └── tests.py                   # Bộ kiểm thử tự động 6 kịch bản Unit Test
-├── templates/shop/                # Hệ thống giao diện HTML (Tailwind CSS)
-│   ├── base.html                  # Khung chuẩn: Header, thanh tìm kiếm, footer chính sách
-│   ├── home.html                  # Trang chủ, lưới sản phẩm, bộ lọc danh mục và sắp xếp giá
-│   ├── product_detail.html        # Chi tiết cây, tồn kho, số lượng và đánh giá phản hồi
-│   ├── cart.html                  # Giỏ hàng phiên, cập nhật số lượng và tính tổng tiền tự động
-│   ├── checkout.html              # Biểu mẫu thu thập thông tin người nhận và thanh toán COD
-│   ├── order_success.html         # Xác nhận đặt hàng thành công và hiển thị mã đơn
-│   ├── order_tracking.html        # Tra cứu tiến độ đơn hàng theo mã hóa đơn hoặc số điện thoại
-│   ├── login.html                 # Đăng nhập tài khoản thành viên
-│   ├── register.html              # Đăng ký tài khoản thành viên mới
-│   └── profile.html               # Hồ sơ tài khoản và danh sách đơn hàng đã mua
-├── static/images/                 # Hình ảnh thực vật nguồn mở chuẩn Wikimedia Commons
-├── seed_data.py                   # Kịch bản nạp dữ liệu mẫu ban đầu 1 cú nhấp
-├── test_shop.py                   # Bộ kiểm thử tự động 6 kịch bản Unit Test
-├── manage.py                      # Tệp điều khiển dòng lệnh chính của Django
-└── requirements.txt               # Danh sách thư viện Python cần thiết
+ban_rut_gon/
+├── config/
+│   ├── settings.py              # Cấu hình CSDL 2 chế độ, DatabaseCache/Redis, CSP, AI, Mail, VietQR
+│   ├── urls.py                  # Định tuyến gốc, Django Admin, phục vụ media an toàn
+│   └── wsgi.py                  # WSGI entry point cho Gunicorn
+├── shop/
+│   ├── models.py                # 15 bảng CSDL (UserProfile, Category, Product, ProductImage, ProductVariant, InventoryLot, Coupon, LayoutPreset, LayoutPresetItem, Order, OrderItem, ProductReview, Article, FAQ, AIUsageLog)
+│   ├── views.py                 # Trang chủ, chi tiết cây, giỏ hàng, coupon, thanh toán COD/VietQR, tra cứu đơn, auth & OTP
+│   ├── views_extras.py          # Trợ lý chọn cây & AI, tính số lượng cây, 10 bố cục mẫu, cẩm nang, FAQ, chính sách, kho FIFO
+│   ├── ai_assistant.py          # Pipeline Gemini Multimodal, Agnes AI, khóa hạn mức AIUsageLog, xử lý ngoại lệ API/httpx
+│   ├── inventory.py             # Xuất kho FIFO theo lô khỏe mạnh, bỏ qua lô cách ly/hết hạn, hoàn kho khi hủy đơn
+│   ├── mailer.py                # Gửi email 3 kênh: Webhook HTTPS -> Resend API -> SMTP
+│   ├── security.py              # SecurityHeadersMiddleware (CSP không unsafe-inline), xác thực IP proxy, Rate Limit, kiểm định ảnh Pillow, lọc HTML chính sách
+│   ├── signals.py               # Giữ nguyên phiên quét AI cho khách vãng lai sau khi đăng nhập
+│   ├── forms.py                 # CheckoutForm (Email tùy chọn, chuẩn hóa SĐT VN), Register/Profile/Review forms
+│   ├── admin.py                 # Việt hóa Django Admin cho 13 model chính + inline, thumbnail & sửa nhanh giá/tồn
+│   ├── context_processors.py    # Cung cấp số lượng giỏ hàng, vai trò người dùng, Zalo URL & Hotline toàn cục
+│   ├── urls.py                  # Bản đồ URL tiếng Việt & alias tiếng Anh
+│   ├── migrations/              # 9 tệp di trú CSDL (0001 -> 0009)
+│   └── tests.py                 # Bộ kiểm thử tự động 30 kịch bản (TC01 -> TC30)
+├── templates/
+│   ├── 404.html / 500.html      # Trang báo lỗi tùy biến theo giao diện AquaPlant
+│   └── shop/                    # 24 tệp giao diện HTML kế thừa từ base.html
+├── static/
+│   ├── css/tailwind.css         # Tailwind CSS v3 biên dịch tĩnh (~34 KB)
+│   ├── js/app.js                # Logic cửa hàng, giỏ hàng, chọn VietQR/COD, sao chép mã, FAQ
+│   ├── js/plant_assistant.js    # Tải ảnh góc bàn, vẽ khung đặt bể, thanh kéo so sánh trước/sau
+│   └── images/*.webp            # Ảnh thực vật thủy sinh tối ưu định dạng WebP
+├── media/                       # Ảnh 10 bố cục mẫu & album ảnh sản phẩm (WebP)
+├── build.sh / render.yaml       # Kịch bản triển khai tự động lên Render
+├── seed_data.py                 # Khởi tạo dữ liệu mẫu & kiểm tra độ mạnh mật khẩu Production
+├── pyproject.toml / .flake8     # Cấu hình Black & Flake8 (max-line-length = 120)
+├── manage.py                    # Tệp điều khiển Django CLI
+├── requirements.txt             # 10 thư viện Production
+└── requirements-dev.txt         # Công cụ phát triển (black, flake8, autopep8)
 ```
 
 ---
 
-## 7. CÁC CHỨC NĂNG NGHIỆP VỤ ĐÃ THIẾT KẾ VÀ CÀI ĐẶT
+## 6. CÁC TÍNH NĂNG ĐÃ CÀI ĐẶT
 
-Dựa trên bảng đặc tả yêu cầu ban đầu của đồ án, nhóm đã tập trung hoàn thiện đầy đủ các chức năng cốt lõi bắt buộc đối với một hệ thống bán hàng trực tuyến hoàn chỉnh:
-
-### 1. Chức năng Hiển thị Danh mục và Danh sách Cây Cảnh (Mã F02)
-* **Mục đích và sự cần thiết:** Khách hàng khi truy cập vào cửa hàng cây cảnh cần có cái nhìn tổng quan về các nhóm cây theo bố cục hồ thủy sinh (cây tiền cảnh trải thảm, cây trung cảnh bụi gốc, cây hậu cảnh cắt cắm, phân nền). Việc trình bày danh mục rõ ràng giúp người mua dễ dàng lọc đúng loại cây phù hợp với vị trí cần trồng trong hồ cá.
-* **Quy trình vận hành thực tế:** Người mua truy cập trang chủ theo địa chỉ gốc. Phía bên trái là thanh điều hướng danh mục kèm số lượng cây đang kinh doanh. Khu vực trung tâm hiển thị dạng lưới gồm thẻ các loại cây với hình ảnh chụp thực tế, tên cây, tên khoa học, nhãn giảm giá và giá bán niêm yết. Khách hàng có thể bấm nút Thêm vào giỏ trực tiếp hoặc bấm vào từng thẻ để xem chi tiết.
-
-### 2. Chức năng Xem Chi Tiết Cây Cảnh và Đánh Giá Phản Hồi (Mã F02 & F03)
-* **Mục đích và sự cần thiết:** Cây thủy sinh là sinh vật sống nên người mua cần biết rõ mô tả đặc tính, hướng dẫn trồng, số lượng tồn kho thực tế và nhận xét từ những người mua trước để yên tâm về sức sống của cây khi vận chuyển.
-* **Quy trình vận hành thực tế:** Khi nhấp vào một cây cảnh, hệ thống chuyển sang trang chi tiết hiển thị hình ảnh cận cảnh độ phân giải cao, giá gốc gạch ngang và giá khuyến mãi nổi bật, số lượng còn sẵn trong kho. Người mua có thể tùy chỉnh số lượng thông qua nút tăng giảm trước khi bấm Thêm Vào Giỏ Hàng. Phía dưới là khu vực hiển thị danh sách đánh giá của khách hàng gồm số sao và nội dung nhận xét thực tế.
-
-### 3. Chức năng Quản Lý Giỏ Hàng Mua Sắm Theo Phiên (Mã F05)
-* **Mục đích và sự cần thiết:** Người mua thường có nhu cầu chọn nhiều loại cây khác nhau trước khi tiến hành thanh toán một lần. Hệ thống lưu trữ giỏ hàng thông qua cơ chế phiên làm việc (Session) của Django giúp người mua không bắt buộc phải đăng nhập tài khoản ngay mà vẫn lưu giữ được giỏ hàng xuyên suốt quá trình xem hàng.
-* **Quy trình vận hành thực tế:** Khách hàng bấm thêm cây từ trang chủ hoặc trang chi tiết. Thanh menu trên cùng sẽ cập nhật biểu tượng huy hiệu giỏ hàng kèm số lượng món. Tại trang giỏ hàng, hệ thống hiển thị bảng chi tiết gồm hình ảnh thu nhỏ, tên cây, đơn giá, ô điều chỉnh số lượng và nút xóa món hàng. Cột bên phải tự động tính toán tổng tiền thanh toán và thông báo chính sách miễn phí giao hàng.
-
-### 4. Chức năng Đặt Hàng và Thanh Toán Khi Nhận Hàng - COD (Mã F05 & F06)
-* **Mục đích và sự cần thiết:** Thanh toán khi nhận hàng (COD) là phương thức thanh toán an toàn và phổ biến nhất tại Việt Nam đối với mặt hàng thực vật sống, giúp khách hàng an tâm kiểm tra độ tươi tốt của cây trước khi giao tiền cho nhân viên bưu tá.
-* **Quy trình vận hành thực tế:** Từ trang giỏ hàng, khách hàng bấm Tiến Hành Đặt Hàng. Hệ thống mở biểu mẫu gồm các trường bắt buộc: Họ và tên người nhận, số điện thoại liên lạc, hộp thư điện tử, địa chỉ giao hàng cụ thể và mục ghi chú thêm thời gian nhận. Cột bên phải liệt kê tóm tắt các món hàng đã chọn và tổng số tiền phải trả. Khi bấm Xác Nhận Đặt Hàng, hệ thống tự động lưu đơn hàng vào cơ sở dữ liệu, trừ tồn kho và điều hướng đến trang thông báo thành công.
-
-### 5. Chức năng Tra Cứu Tiến Độ Đơn Hàng (Mã F06)
-* **Mục đích và sự cần thiết:** Sau khi đặt mua thành công, khách hàng cần theo dõi xem đơn hàng của mình đang ở giai đoạn nào (đang chuẩn bị cây, đang giao hay đã hoàn tất) mà không cần phải gọi điện thoại hỏi nhân viên cửa hàng.
-* **Quy trình vận hành thực tế:** Khách hàng bấm vào mục Tra cứu đơn trên thanh menu, nhập mã hóa đơn được cấp (ví dụ: `HD-20261108-8888`) hoặc số điện thoại đã đăng ký khi đặt mua. Hệ thống sẽ tra cứu và trả về toàn bộ thông tin đơn hàng gồm trạng thái hiện tại, thời gian tạo, tên người nhận, địa chỉ giao, hình thức thanh toán và danh sách chi tiết các loại cây cảnh đã đặt mua kèm tổng tiền.
-
-### 6. Chức năng Quản Trị Hệ Thống Dành Cho Người Quản Lý (Mã F01 & F02)
-* **Mục đích và sự cần thiết:** Chủ cửa hàng cần một công cụ quản lý tập trung và an toàn để cập nhật giá bán, thay đổi hình ảnh đại diện, kiểm tra mức tồn kho, quản lý đơn hàng mới của khách và phê duyệt các đánh giá gửi lên hệ thống.
-* **Quy trình vận hành thực tế:** Quản trị viên đăng nhập vào đường dẫn quản trị với tài khoản có thẩm quyền. Giao diện quản trị được chia theo từng bảng dữ liệu rõ ràng: Quản lý danh mục, Quản lý sản phẩm cây cảnh, Quản lý đơn đặt hàng, Quản lý đánh giá sản phẩm. Danh sách sản phẩm có hiển thị ảnh đại diện thu nhỏ trực quan, hỗ trợ lọc nhanh theo danh mục và tìm kiếm theo tên cây cảnh.
+1. **Danh mục, tìm kiếm & lọc sinh thái (`/`):** Tìm kiếm theo tên thường và tên khoa học, lọc theo vị trí trồng (`Tiền cảnh`, `Trung cảnh`, `Hậu cảnh`, `Gắn giá thể`), nhu cầu CO2 và sắp xếp theo giá thực tế sau khuyến mãi.
+2. **Chi tiết cây & hồ sơ sinh học 8 chỉ số (`/san-pham/<slug>/`):** Album ảnh chụp thực tế, chọn biến thể quy cách cập nhật giá/tồn kho tức thì, 3 thẻ nội dung kỹ thuật và đánh giá 1–5 sao (giới hạn 5 lượt/10 phút).
+3. **Trợ lý AI quét góc bàn & ghép phối cảnh (`/tro-ly-chon-cay/`):** Lọc 4 trục thông số hồ không cần AI và quét ảnh góc bàn (tối đa 5 MB, kiểm định định dạng bằng Pillow) qua Gemini Multimodal để gợi ý bể + cây thật từ kho, sau đó ghép ảnh phối cảnh bằng Agnes AI / Gemini Image có thanh kéo so sánh trước/sau và khóa hạn mức nguyên tử trong `AIUsageLog`.
+4. **Tính số lượng cây & 10 combo bố cục mẫu (`/tinh-so-luong-cay/`, `/bo-cuc-mau/`):** Tính số cốc cây hoặc bao phân nền từ kích thước vùng trồng (`1`–`1000` cm, chặn tràn số `NaN`/`Infinity`) kèm nút thêm giỏ 1 chạm; trang combo cho phép tích/bỏ từng cây để cập nhật tổng tiền động.
+5. **Giỏ hàng hai chế độ & mã giảm giá (`/cart/`, `/apply-coupon/`):** Hỗ trợ cả sản phẩm mặc định (`product_id`) và biến thể (`product_id:variant_id`) trong session, kiểm tra tồn kho thực tế và xác thực hạn dùng/lượt dùng của `Coupon`.
+6. **Đặt hàng tinh gọn COD / VietQR & trừ kho FIFO (`/checkout/`):** Không bắt buộc đăng nhập hay nhập Email, chuẩn hóa SĐT VN; bọc giao dịch trong `transaction.atomic` + khóa `select_for_update` theo `(product.id, variant.id)`, xuất kho từ lô `InventoryLot` khỏe mạnh cũ nhất và bỏ qua lô cách ly/hết hạn. Đơn VietQR hiển thị mã QR chuẩn `qr_only` tự điền số tiền & mã đơn kèm hộp cảnh báo đồ án (ẩn số tài khoản & tên người nhận).
+7. **Tra cứu đơn hàng bảo mật 2 yếu tố (`/tra-cuu-don-hang/`):** Phân quyền chủ đơn / staff / admin; khách không đăng nhập xem lại tối đa 10 đơn trong phiên hiện tại hoặc nhập đồng thời `Mã đơn (HD-...) + Số điện thoại` khi đổi thiết bị.
+8. **Tài khoản & khôi phục mật khẩu OTP 6 số (`/dang-ky/`, `/quen-mat-khau/`):** OTP 6 số băm SHA-256 + muối trong Cache thời hạn cố định 10 phút (tự hủy sau 5 lần sai, chặn đặt lại qua email với staff/admin), gửi qua Webhook HTTPS / Resend API / SMTP.
+9. **Kênh liên hệ nhanh & nội dung hỗ trợ:** Cụm nút tròn nổi Zalo và Hotline `1900-3667`, Cẩm nang (`/cam-nang/`), FAQ (`/hoi-dap-faq/`) và 4 trang chính sách được lọc sạch HTML chống XSS.
+10. **Bảng điều hành kho FIFO & Django Admin (`/staff/dashboard/`, `/admin/`):** Thống kê doanh thu, cảnh báo lô cách ly úng lá, cảnh báo tồn kho thấp/cận hạn, cập nhật trạng thái đơn (tự hoàn kho khi hủy, khóa chuyển ngược), in phiếu đóng gói giờ UTC+7 và quản trị trực quan toàn bộ bảng dữ liệu.
+11. **Bảo mật đa tầng:** `SecurityHeadersMiddleware` (CSP Storefront loại bỏ `unsafe-inline`, CSP Admin riêng, `X-Frame-Options: DENY`), trích xuất IP tin cậy sau proxy chống giả mạo `X-Forwarded-For`, giới hạn tần suất trên 10 tuyến đường nhạy cảm.
 
 ---
 
-## 8. QUY CHUẨN MÃ HÓA & TỰ ĐỘNG HÓA
+## 7. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
 
-Để đảm bảo chất lượng phần mềm và tính nhất quán khi làm việc nhóm, dự án tuân thủ nghiêm ngặt bộ quy chuẩn kỹ thuật:
-
-### 1. Công cụ định dạng mã nguồn và kiểm lỗi tự động
-* **Định dạng tự động:** Áp dụng Black và Autopep8 cho mã nguồn Python/Django để tự động chuẩn hóa thụt lề 4 khoảng trắng; sử dụng Prettier cho tầng giao diện HTML và các lớp định kiểu Tailwind CSS.
-* **Kiểm tra cú pháp:** Sử dụng Flake8 cho mã nguồn Python nhằm phát hiện sớm lỗi cú pháp, cảnh báo biến hoặc thư viện dư thừa, đảm bảo tuân thủ tiêu chuẩn PEP 8.
-* **Quản lý môi trường:** Toàn bộ thành viên sử dụng môi trường ảo `venv` độc lập, cài đặt đồng bộ thư viện qua `requirements.txt` và sử dụng `.gitignore` để tránh đẩy tệp rác lên kho lưu trữ.
-
-### 2. Tự động hóa kiểm thử (Unit Test)
-Dự án tích hợp bộ kiểm thử tự động trong tệp `test_shop.py` bao quát 6 kịch bản kiểm thử độc lập từ tầng cơ sở dữ liệu đến giao diện người dùng:
-1. `test_01_user_register_and_login`: Đăng ký tài khoản mới và đăng nhập vào hệ thống.
-2. `test_02_category_and_product_catalog`: Tải trang chủ, hiển thị danh mục và tìm kiếm cây cảnh.
-3. `test_03_product_detail_and_review`: Xem chi tiết cây cảnh và gửi nhận xét đánh giá.
-4. `test_04_session_cart_operations`: Thêm vào giỏ hàng session, tăng giảm số lượng và xóa món.
-5. `test_05_checkout_and_stock_deduction`: Đặt hàng thanh toán COD, tự động trừ tồn kho an toàn.
-6. `test_06_order_tracking_by_code`: Tra cứu tiến độ đơn hàng theo mã hóa đơn.
-
-Chạy kiểm thử bằng lệnh:
+### 1. Chạy kiểm thử tự động (30 Test Cases)
 ```bash
-python manage.py test shop
+python manage.py check
+python manage.py test shop.tests
 ```
-*(Kết quả: 6/6 test cases đạt OK 100% trong ~0.8 giây, không phát sinh ngoại lệ).*
+Bộ kiểm thử duy nhất tại `shop/tests.py` gồm **30 kịch bản (`TC01` – `TC30`)** bao quát đầy đủ nghiệp vụ bán hàng, kho FIFO, AI Mock API, xác thực OTP 6 số, VietQR `qr_only`, tra cứu 2 yếu tố, phân quyền, CSP và giới hạn tần suất.
 
-### 3. Quy tắc đặt tên trong mã nguồn
-* **Backend (PEP 8):**
-  - Biến và hàm: `snake_case` (ví dụ: `product_id`, `subtotal_amount`, `home_view`, `checkout_view`).
-  - Lớp Model & Form: `PascalCase` (ví dụ: `Product`, `Category`, `Order`, `OrderItem`, `ProductReview`, `CheckoutForm`).
-  - Hằng số: `UPPER_CASE_WITH_UNDERSCORES` (ví dụ: `ORDER_STATUS_CHOICES`, `SECRET_KEY`).
-* **Frontend:**
-  - Biến & hàm JavaScript: `camelCase`.
-  - Thuộc tính dữ liệu & URL: `kebab-case` (ví dụ: `/tra-cuu-don-hang/`, `/dang-nhap/`).
+### 2. Định dạng và kiểm tra lỗi tĩnh Python
+```bash
+python -m black --check .
+python -m flake8 --count .
+```
+Cấu hình trong `pyproject.toml` và `.flake8` với độ dài dòng tối đa `120` ký tự, chuẩn thụt lề 4 khoảng trắng (`PEP 8`), Backend đặt tên `snake_case` / `PascalCase` / `UPPER_CASE`, Frontend dùng `camelCase` cho JS và `kebab-case` cho URL/thuộc tính dữ liệu.
 
 ---
 
-## 9. XỬ LÝ LỖI THƯỜNG GẶP (TROUBLESHOOTING FAQ)
+## 8. TRIỂN KHAI TRÊN RENDER
 
-### Lỗi 1: `Activate.ps1 cannot be loaded because running scripts is disabled on this system`
-* **Nguyên nhân:** Windows chặn chạy script chưa ký số trong PowerShell.
-* **Cách khắc phục:** Mở PowerShell và chạy lệnh sau trước khi kích hoạt:
-  ```powershell
-  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-  .\venv\Scripts\Activate.ps1
-  ```
-
-### Lỗi 2: `Error: That port is already in use.`
-* **Nguyên nhân:** Cổng 8081 đang bị ứng dụng khác chiếm giữ.
-* **Cách khắc phục:** Chuyển sang chạy ở cổng 8080 hoặc 8085:
-  ```powershell
-  python manage.py runserver 8085
-  ```
-
-### Lỗi 3: `No module named django`
-* **Nguyên nhân:** Chưa kích hoạt môi trường ảo `venv` hoặc chưa chạy `pip install`.
-* **Cách khắc phục:** Chạy `.\venv\Scripts\Activate.ps1` rồi chạy `pip install -r requirements.txt`.
-
-### Lỗi 4: Muốn chạy kiểm tra toàn bộ hệ thống xem code có lỗi không?
-* **Cách thực hiện:** Chạy bộ kiểm thử tự động:
-  ```powershell
-  python test_shop.py
-  ```
-  *(Nếu xuất hiện dòng `OK` tức là hệ thống đang hoạt động hoàn hảo 100%).*
+Cấu hình triển khai nằm tại `render.yaml` và `build.sh`:
+* **Build Command:** `./build.sh` (cài `requirements.txt`, chạy `collectstatic`, `migrate`, `createcachetable` và `seed_data.py`).
+* **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`.
+* Phục vụ tệp tĩnh qua **WhiteNoise** (`CompressedStaticFilesStorage`).
 
 ---
 
-## 10. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN (IMAGE ATTRIBUTION)
+## 9. XỬ LÝ LỖI THƯỜNG GẶP
 
-Toàn bộ hình ảnh cây thủy sinh và bố cục hồ trong thư mục `static/images/` được tuyển chọn từ nguồn mở **Wikimedia Commons** với bản quyền Creative Commons hoặc Public Domain, đã được kiểm định mã SHA-1 và URL thực tế:
+* **`Activate.ps1 cannot be loaded because running scripts is disabled`:** Chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` rồi kích hoạt lại `.\venv\Scripts\Activate.ps1`.
+* **`Error: That port is already in use`:** Đổi sang cổng khác, ví dụ `python manage.py runserver 8088`.
+* **`No module named django`:** Kích hoạt đúng môi trường `venv` và chạy lại `pip install -r requirements.txt`.
+* **`no such table: aquaplant_cache_table`:** Chạy `python manage.py createcachetable` trước khi chạy server hoặc test.
 
-| Tên tệp trong dự án | Danh mục / Loài cây | Tệp gốc trên Wikimedia Commons | Tác giả | Giấy phép |
+---
+
+## 10. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN
+
+Toàn bộ ảnh gốc cây thủy sinh và bố cục hồ trong `static/images/` & `media/` được tuyển chọn từ nguồn mở **Wikimedia Commons** (Creative Commons / Public Domain) và chuyển đổi tối ưu sang **WebP**:
+
+| Tệp WebP | Đối tượng / Loài cây | Nguồn Wikimedia Commons | Tác giả | Giấy phép |
 | :--- | :--- | :--- | :--- | :--- |
-| `anubias_nana.jpg` | Cây Ráy Nana (*Anubias barteri var. nana*) | [File:Anubias barteri var. nana.jpg](https://commons.wikimedia.org/wiki/File:Anubias_barteri_var._nana.jpg) | Abhik.Mazumdar.73 | CC BY 4.0 |
-| `rotala_hra.jpg` | Cây Vảy Ốc Siêu Đỏ (*Rotala rotundifolia*) | [File:Rotala rotundifolia.jpg](https://commons.wikimedia.org/wiki/File:Rotala_rotundifolia.jpg) | Vinayaraj | CC BY-SA 3.0 |
-| `monte_carlo.jpg` | Cây Trân Châu Ngọc Trai (*Micranthemum umbrosum*) | [File:Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9714579961).jpg](https://commons.wikimedia.org/wiki/File:Micranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9714579961).jpg) | Alex Popovkin | CC BY 2.0 |
-| `cryptocoryne_brown.jpg` | Cây Tiêu Thảo Nâu (*Cryptocoryne wendtii*) | [File:-Cryptocoryne wendtii- from Tropica farm.JPG](https://commons.wikimedia.org/wiki/File:-Cryptocoryne_wendtii-_from_Tropica_farm.JPG) | S. Tanaka | Public Domain |
-| `aquasoil.jpg` | Phân Nền Thủy Sinh Đất Nung (Akadama Soil) | [File:Akadama wet 2.jpg](https://commons.wikimedia.org/wiki/File:Akadama_wet_2.jpg) | Globalist1789 | Public Domain |
-| `iwagumi_60cm.jpg` | Bố Cục Đá Iwagumi (Mini-Landschaft Aquascape) | [File:Aquascaping-minilandschaft-lennart.jpg](https://commons.wikimedia.org/wiki/File:Aquascaping-minilandschaft-lennart.jpg) | Lennart Jähnk | CC BY-SA 4.0 |
-| `nature_wood_90cm.png` | Bố Cục Rừng Lũa Tự Nhiên (Nature Style Aquascape) | [File:Nature style aquascape.png](https://commons.wikimedia.org/wiki/File:Nature_style_aquascape.png) | Duc Viet Bui | CC BY-SA 4.0 |
+| `anubias_nana.webp` | Cây Ráy Nana (*Anubias barteri var. nana*) | [File:Anubias barteri var. nana.jpg](https://commons.wikimedia.org/wiki/File:Anubias_barteri_var._nana.jpg) | Abhik.Mazumdar.73 | CC BY 4.0 |
+| `rotala_hra.webp` | Cây Vảy Ốc Siêu Đỏ (*Rotala rotundifolia*) | [File:Rotala rotundifolia.jpg](https://commons.wikimedia.org/wiki/File:Rotala_rotundifolia.jpg) | Vinayaraj | CC BY-SA 3.0 |
+| `monte_carlo.webp` | Cây Trân Châu Ngọc Trai (*Micranthemum umbrosum*) | [File:Micranthemum umbrosum (J.F. Gmel.) S.F. Blake (9714579961).jpg](https://commons.wikimedia.org/wiki/File:Micranthemum_umbrosum_(J.F._Gmel.)_S.F._Blake_(9714579961).jpg) | Alex Popovkin | CC BY 2.0 |
+| `cryptocoryne_brown.webp` | Cây Tiêu Thảo Nâu (*Cryptocoryne wendtii*) | [File:-Cryptocoryne wendtii- from Tropica farm.JPG](https://commons.wikimedia.org/wiki/File:-Cryptocoryne_wendtii-_from_Tropica_farm.JPG) | S. Tanaka | Public Domain |
+| `aquasoil.webp` | Phân Nền Thủy Sinh Đất Nung (Akadama Soil) | [File:Akadama wet 2.jpg](https://commons.wikimedia.org/wiki/File:Akadama_wet_2.jpg) | Globalist1789 | Public Domain |
+| `iwagumi_60cm.webp` | Bố Cục Đá Iwagumi (Mini-Landschaft Aquascape) | [File:Aquascaping-minilandschaft-lennart.jpg](https://commons.wikimedia.org/wiki/File:Aquascaping-minilandschaft-lennart.jpg) | Lennart Jähnk | CC BY-SA 4.0 |
+| `nature_wood_90cm.webp` | Bố Cục Rừng Lũa Tự Nhiên (Nature Style Aquascape) | [File:Nature style aquascape.png](https://commons.wikimedia.org/wiki/File:Nature_style_aquascape.png) | Duc Viet Bui | CC BY-SA 4.0 |
