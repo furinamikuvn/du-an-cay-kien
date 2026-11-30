@@ -330,6 +330,7 @@ def home_view(request):
     if care_filter:
         products = products.filter(care_level=care_filter)
 
+    price_filter = request.GET.get("price", "").strip()
     sort_option = request.GET.get("sort", "")
     products = products.annotate(
         effective_price=Case(
@@ -338,6 +339,13 @@ def home_view(request):
             output_field=DecimalField(max_digits=10, decimal_places=0),
         )
     )
+    if price_filter == "under_50":
+        products = products.filter(effective_price__lt=Decimal("50000"))
+    elif price_filter == "50_100":
+        products = products.filter(effective_price__gte=Decimal("50000"), effective_price__lte=Decimal("100000"))
+    elif price_filter == "over_100":
+        products = products.filter(effective_price__gt=Decimal("100000"))
+
     if sort_option == "price_asc":
         products = products.order_by("effective_price", "-id")
     elif sort_option == "price_desc":
@@ -345,8 +353,12 @@ def home_view(request):
     else:
         products = products.order_by("-id")
 
+    categories_list = list(categories)
+    total_active_products = sum(cat.active_product_count for cat in categories_list)
+
     context = {
-        "categories": categories,
+        "categories": categories_list,
+        "total_active_products": total_active_products,
         "products": products,
         "selected_category": selected_category,
         "keyword": keyword,
@@ -354,6 +366,7 @@ def home_view(request):
         "selected_position": position_filter,
         "selected_co2": co2_filter,
         "selected_care": care_filter,
+        "selected_price": price_filter,
     }
     return render(request, "shop/home.html", context)
 
@@ -1106,16 +1119,17 @@ def order_tracking_view(request):
                     messages.info(
                         request,
                         (
-                            "Không tìm thấy đơn hàng khớp thông tin. Nếu bạn mua không cần tài khoản trên thiết bị khác, "
-                            "vui lòng nhập đúng Mã đơn hàng kèm Số điện thoại đặt hàng (hoặc đăng nhập tài khoản đặt đơn)."
+                            "Không tìm thấy đơn hàng khớp thông tin. Nếu bạn mua không cần tài khoản trên thiết bị "
+                            "khác, vui lòng nhập đúng Mã đơn hàng kèm Số điện thoại đặt hàng "
+                            "(hoặc đăng nhập tài khoản đặt đơn)."
                         ),
                     )
             else:
                 messages.warning(
                     request,
                     (
-                        "Để bảo vệ quyền riêng tư, chỉ quản trị viên và chủ đơn hàng mới được xem đơn "
-                        "hàng. Vui lòng nhập Mã đơn + Số điện thoại đặt hàng hoặc đăng nhập tài khoản của bạn để tra cứu."
+                        "Để bảo vệ quyền riêng tư, chỉ quản trị viên và chủ đơn hàng mới được xem đơn hàng. "
+                        "Vui lòng nhập Mã đơn + Số điện thoại đặt hàng hoặc đăng nhập tài khoản của bạn để tra cứu."
                     ),
                 )
 
@@ -1134,7 +1148,7 @@ def order_tracking_view(request):
 # ------------------------------------------------------------------------------
 def register_view(request):
     """Đăng ký tài khoản khách hàng mới (kèm Rate Limiting chống spam)."""
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and not is_staff_or_admin(request.user):
         return redirect("home")
 
     if request.method == "POST":
@@ -1159,8 +1173,8 @@ def register_view(request):
 
 
 def login_view(request):
-    """Đăng nhập vào hệ thống (kèm Rate Limiting và chống Open Redirect cho tham số next)."""
-    if request.user.is_authenticated:
+    """Đăng nhập dành riêng cho khách hàng (chặn tài khoản Admin/Staff, có Rate Limit)."""
+    if request.user.is_authenticated and not is_staff_or_admin(request.user):
         return redirect("home")
 
     next_url = request.GET.get("next") or request.POST.get("next")
@@ -1177,7 +1191,7 @@ def login_view(request):
             username = form.cleaned_data["username"]
             password = form.cleaned_data["password"]
             user = authenticate(request, username=username, password=password)
-            if user is not None:
+            if user is not None and not is_staff_or_admin(user):
                 clear_rate_limit("login", ip)
                 login(request, user)
                 messages.success(request, f"Đăng nhập thành công! Chào bạn {user.username}.")
@@ -1188,9 +1202,8 @@ def login_view(request):
                 ):
                     return redirect(next_url)
                 return redirect("home")
-            else:
-                record_rate_limit_hit("login", ip, 300)
-                messages.error(request, "Tên đăng nhập hoặc mật khẩu không chính xác.")
+            record_rate_limit_hit("login", ip, 300)
+            messages.error(request, "Tên đăng nhập hoặc mật khẩu không chính xác.")
     else:
         form = LoginForm()
 
@@ -1208,6 +1221,8 @@ def logout_view(request):
 @login_required
 def profile_view(request):
     """Xem và cập nhật hồ sơ cá nhân, đổi mật khẩu và thống kê đơn hàng."""
+    if is_staff_or_admin(request.user):
+        return redirect("/admin/")
     user = request.user
     profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": "customer"})
 
@@ -1330,7 +1345,7 @@ def forgot_password_view(request):
     - Chặn khôi phục tự động đối với tài khoản Staff/Admin.
     - Trả về thông báo đồng nhất, không tiết lộ tài khoản hay email có tồn tại hay không.
     """
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and not is_staff_or_admin(request.user):
         return redirect("home")
 
     request_submitted = False
@@ -1424,7 +1439,7 @@ def forgot_password_view(request):
 
 def reset_password_otp_view(request):
     """Bước 2 khôi phục mật khẩu bằng mã OTP 6 số gửi qua email."""
-    if request.user.is_authenticated:
+    if request.user.is_authenticated and not is_staff_or_admin(request.user):
         return redirect("home")
 
     initial_email = (request.session.get("pwd_reset_email") or "").strip()

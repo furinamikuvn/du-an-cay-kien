@@ -1,0 +1,131 @@
+{% extends "admin/index.html" %}
+{% load i18n static log admin_filters %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
+{% endblock %}
+
+{% block coltype %}colM{% endblock %}
+
+{% block content %}
+{% if kpi_stats %}
+<div class="aq-admin-hero">
+    <div>
+        <span class="aq-admin-hero-kicker">Trung Tâm Quản Trị AquaPlant · Tông Xanh Trắng</span>
+        <h2>Tổng Quan Vận Hành Cửa Hàng &amp; Kho Sinh Học</h2>
+        <p>Theo dõi doanh thu, tình trạng đơn hàng, tồn kho cây thuần nước và cảnh báo lô cách ly theo thời gian thực.</p>
+    </div>
+    <div class="aq-quick-actions">
+        <a href="/admin/shop/product/add/" class="aq-btn-primary">+ Thêm Cây Cảnh Mới</a>
+        <a href="/admin/dashboard/" class="aq-btn-secondary">Bảng Điều Hành Kho &amp; In Phiếu</a>
+        <a href="/admin/shop/coupon/add/" class="aq-btn-secondary">+ Tạo Mã Giảm Giá</a>
+        <a href="/admin/shop/article/add/" class="aq-btn-secondary">+ Viết Cẩm Nang</a>
+    </div>
+</div>
+
+<div class="aq-kpi-grid">
+    <div class="aq-kpi-card">
+        <div class="aq-kpi-label">Doanh Thu Đã Duyệt</div>
+        <div class="aq-kpi-val">{{ kpi_stats.revenue_display }}</div>
+        <div class="aq-kpi-sub">Đơn chờ duyệt: {{ kpi_stats.pending_revenue_display }}</div>
+    </div>
+    <div class="aq-kpi-card {% if kpi_stats.pending_orders > 0 %}is-warn{% endif %}">
+        <div class="aq-kpi-label">Đơn Hàng Hệ Thống</div>
+        <div class="aq-kpi-val">{{ kpi_stats.total_orders }} đơn</div>
+        <div class="aq-kpi-sub">{{ kpi_stats.pending_orders }} chờ xác nhận · {{ kpi_stats.completed_orders }} hoàn tất</div>
+    </div>
+    <div class="aq-kpi-card {% if kpi_stats.low_stock_products > 0 %}is-warn{% endif %}">
+        <div class="aq-kpi-label">Danh Mục Cây Đang Bán</div>
+        <div class="aq-kpi-val">{{ kpi_stats.active_products }} sản phẩm</div>
+        <div class="aq-kpi-sub">{{ kpi_stats.total_categories }} danh mục · {{ kpi_stats.low_stock_products }} sắp hết hàng</div>
+    </div>
+    <div class="aq-kpi-card {% if kpi_stats.quarantined_lots > 0 %}is-warn{% endif %}">
+        <div class="aq-kpi-label">Kho Sinh Học FIFO</div>
+        <div class="aq-kpi-val">{{ kpi_stats.healthy_lots }} lô khỏe</div>
+        <div class="aq-kpi-sub">{{ kpi_stats.quarantined_lots }} lô đang cách ly kiểm dịch</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="aq-dashboard-columns">
+    <div>
+        {% if admin_recent_orders %}
+        <div class="aq-panel">
+            <div class="aq-panel-header">
+                <span>Đơn Đặt Hàng Gần Nhất</span>
+                <a href="/admin/shop/order/" style="font-size:12px;font-weight:700;color:#2F5C3E;">Xem toàn bộ đơn hàng →</a>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="aq-orders-table">
+                    <thead>
+                        <tr>
+                            <th>Mã đơn</th>
+                            <th>Khách hàng</th>
+                            <th>Thanh toán</th>
+                            <th>Tổng tiền</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ord in admin_recent_orders %}
+                        <tr>
+                            <td style="font-weight:700;color:#23442E;white-space:nowrap;">{{ ord.order_code }}</td>
+                            <td>{{ ord.customer_name }} <span style="color:#64748B;">({{ ord.phone }})</span></td>
+                            <td>{{ ord.get_payment_method_display }}</td>
+                            <td style="font-weight:700;color:#BE123C;white-space:nowrap;">{{ ord.total_amount|floatformat:0 }}₫</td>
+                            <td style="white-space:nowrap;">
+                                <span class="aq-pill {% if ord.status == 'completed' %}aq-pill-green{% elif ord.status == 'pending' %}aq-pill-amber{% elif ord.status == 'cancelled' %}aq-pill-rose{% else %}aq-pill-sky{% endif %}">
+                                    {{ ord.get_status_display }}
+                                </span>
+                            </td>
+                            <td style="white-space:nowrap;">
+                                <a href="/admin/shop/order/{{ ord.id }}/change/" style="font-weight:700;color:#2F5C3E;">Chi tiết</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div id="content-main" class="app-list">
+            {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+        </div>
+    </div>
+
+    <div id="content-related">
+        <div class="module" id="recent-actions-module">
+            <h2>{% translate 'Recent actions' %}</h2>
+            <h3>{% translate 'My actions' %}</h3>
+            {% get_admin_log 10 as admin_log for_user user %}
+            {% if not admin_log %}
+            <p>{% translate 'None available' %}</p>
+            {% else %}
+            <ul class="actionlist">
+            {% for entry in admin_log %}
+            <li class="{% if entry.is_addition %}addlink{% endif %}{% if entry.is_change %}changelink{% endif %}{% if entry.is_deletion %}deletelink{% endif %}">
+                <span class="visually-hidden">{% if entry.is_addition %}{% translate 'Added:' %}{% elif entry.is_change %}{% translate 'Changed:' %}{% elif entry.is_deletion %}{% translate 'Deleted:' %}{% endif %}</span>
+                {% if entry.is_deletion or not entry.get_admin_url %}
+                    {{ entry.object_repr|to_object_display_value }}
+                {% else %}
+                    <a href="{{ entry.get_admin_url }}">{{ entry.object_repr|to_object_display_value }}</a>
+                {% endif %}
+                <br>
+                {% if entry.content_type %}
+                    <span class="mini quiet">{% filter capfirst %}{{ entry.content_type.name }}{% endfilter %}</span>
+                {% else %}
+                    <span class="mini quiet">{% translate 'Unknown content' %}</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}
