@@ -14,12 +14,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.http import Http404
 from django.views.static import serve
-from shop import views_extras as shop_views_extras
 from shop.security import ALLOWED_IMAGE_EXTENSIONS
 
 urlpatterns = [
-    # Bảng điều hành kho vận FIFO trực thuộc cổng /admin/
-    path("admin/dashboard/", shop_views_extras.staff_dashboard_view, name="admin_ops_dashboard"),
     # Phân hệ quản trị Django Admin
     path("admin/", admin.site.urls),
     # Kết nối toàn bộ URL của ứng dụng bán cây cảnh

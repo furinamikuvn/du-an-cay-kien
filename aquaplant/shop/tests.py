@@ -502,7 +502,7 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(self.client.get("/chinh-sach/chinh-sach-bao-hiem-dap-nat-1-doi-1/").status_code, 200)
 
     def test_12_account_dropdown_rbac_and_staff_dashboard(self):
-        """TC12: Tách biệt tuyệt đối web khách hàng khỏi cổng Admin & bảo vệ Staff/Admin Dashboard"""
+        """TC12: Dropdown tài khoản phân tách quyền User thường vs Admin & bảo vệ Staff Dashboard"""
         normal_user = User.objects.create_user(username="normal_u", password="Password123!")
         UserProfile.objects.create(user=normal_user, role="customer")
 
@@ -515,21 +515,19 @@ class AquaPlantShopTest(TestCase):
         self.assertContains(home_normal, 'id="account-dropdown-menu"')
         self.assertNotContains(home_normal, 'href="/admin/"')
         self.assertNotContains(home_normal, "/staff/dashboard/")
-        self.assertNotContains(home_normal, "/admin/dashboard/")
 
-        # Tài khoản thường vào /staff/dashboard/ hoặc /admin/dashboard/ phải bị chặn
+        # Tài khoản thường vào /staff/dashboard/ phải bị chặn
         dash_denied = self.client.get("/staff/dashboard/")
         self.assertEqual(dash_denied.status_code, 302)
-        self.assertEqual(self.client.get("/admin/dashboard/").status_code, 302)
 
-        # 2. Tài khoản Admin trên storefront khách: tuyệt đối KHÔNG hiện dropdown hay liên kết Admin
+        # 2. Tài khoản Admin: thấy cả mục Quản Trị Kho & Đơn + Quản Lý Admin trong dropdown
         self.client.force_login(admin_user)
         home_admin = self.client.get("/")
-        self.assertNotContains(home_admin, 'id="account-dropdown-menu"')
-        self.assertNotContains(home_admin, "/staff/dashboard/")
-        self.assertNotContains(home_admin, 'href="/admin/"')
+        self.assertContains(home_admin, 'id="account-dropdown-menu"')
+        self.assertContains(home_admin, "/staff/dashboard/")
+        self.assertContains(home_admin, 'href="/admin/"')
 
-        # Admin truy cập được cổng Admin Dashboard (/admin/, /admin/dashboard/, /staff/dashboard/ & Print Slip)
+        # Admin truy cập được Staff Dashboard & Print Slip
         order = Order.objects.create(
             order_code="HD-SLIP-01",
             customer_name="Khách In Phiếu",
@@ -538,8 +536,6 @@ class AquaPlantShopTest(TestCase):
             shipping_address="HCM",
             total_amount=Decimal("65000"),
         )
-        self.assertEqual(self.client.get("/admin/").status_code, 200)
-        self.assertEqual(self.client.get("/admin/dashboard/").status_code, 200)
         self.assertEqual(self.client.get("/staff/dashboard/").status_code, 200)
         self.assertEqual(self.client.get(f"/staff/order/{order.id}/print-slip/").status_code, 200)
 
@@ -1762,12 +1758,11 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(r_cart.status_code, 200)
         self.assertLessEqual(len(cart_ctx), 10)
 
-        # my_orders_view (tài khoản khách) & staff_dashboard_view (tài khoản staff): gộp status counts bằng 1 aggregate
-        cust_user = User.objects.create_user(username="p2cust", password="StrongPassword123")
+        # my_orders_view & staff_dashboard_view: gộp status counts bằng 1 aggregate
         staff_user = User.objects.create_user(username="p2staff", password="StrongPassword123", is_staff=True)
         for i in range(4):
             ord_obj = Order.objects.create(
-                user=cust_user,
+                user=staff_user,
                 order_code=f"HD-P2TEST-{i}",
                 customer_name="Khách P2",
                 phone="0909123456",
@@ -1783,13 +1778,11 @@ class AquaPlantShopTest(TestCase):
                 unit_price=Decimal("100000"),
             )
 
-        self.client.force_login(cust_user)
+        self.client.force_login(staff_user)
         with CaptureQueriesContext(connection) as my_ord_ctx:
             r_my = self.client.get("/my-orders/")
         self.assertEqual(r_my.status_code, 200)
         self.assertLessEqual(len(my_ord_ctx), 10)
-
-        self.client.force_login(staff_user)
 
         with CaptureQueriesContext(connection) as staff_ctx:
             r_staff = self.client.get("/staff/dashboard/")
@@ -2588,96 +2581,3 @@ class AquaPlantShopTest(TestCase):
             self.assertEqual(r.status_code, 200)
         r_chk_429 = self.client.post("/checkout/", {"customer_name": "", "phone": "123"})
         self.assertEqual(r_chk_429.status_code, 429)
-
-    def test_31_wide_layout_30_plants_and_admin_portal_separation(self):
-        """TC31: Kiểm chứng 30 cây + 6 danh mục, lọc giá, tách đăng nhập Admin/Customer & UI Xanh Trắng"""
-        from pathlib import Path
-        from django.conf import settings as dj_settings
-        import seed_data
-
-        seed_data.run_seed()
-        self.assertGreaterEqual(Category.objects.count(), 6)
-        self.assertGreaterEqual(Product.objects.filter(is_active=True).count(), 30)
-
-        base_dir = Path(dj_settings.BASE_DIR)
-        plant_webps = list((base_dir / "static" / "images" / "plants").glob("*.webp"))
-        self.assertGreaterEqual(len(plant_webps), 25)
-        for wf in plant_webps:
-            self.assertLess(wf.stat().st_size, 250 * 1024, msg=f"Ảnh cây quá lớn: {wf}")
-
-        # 1. Trang chủ dùng container rộng 1600px, topbar đầy đủ & bộ lọc khoảng giá
-        home_resp = self.client.get("/")
-        self.assertEqual(home_resp.status_code, 200)
-        home_html = home_resp.content.decode("utf-8")
-        self.assertIn("max-w-[1600px]", home_html)
-        self.assertIn("xl:grid-cols-4", home_html)
-        self.assertIn("Gọi mua: 1900-3667", home_html)
-
-        under_50 = self.client.get("/?price=under_50")
-        self.assertEqual(under_50.status_code, 200)
-        self.assertTrue(all(p.current_price < Decimal("50000") for p in under_50.context["products"]))
-
-        mid_50_100 = self.client.get("/?price=50_100")
-        self.assertEqual(mid_50_100.status_code, 200)
-        self.assertTrue(
-            all(Decimal("50000") <= p.current_price <= Decimal("100000") for p in mid_50_100.context["products"])
-        )
-
-        over_100 = self.client.get("/?price=over_100")
-        self.assertEqual(over_100.status_code, 200)
-        self.assertTrue(all(p.current_price > Decimal("100000") for p in over_100.context["products"]))
-
-        # 2. Chặn tài khoản Admin & Staff đăng nhập qua trang khách /dang-nhap/
-        adm_login_attempt = self.client.post(
-            "/dang-nhap/",
-            {"username": "admin", "password": "admin123"},
-            follow=True,
-        )
-        self.assertEqual(adm_login_attempt.status_code, 200)
-        self.assertFalse(adm_login_attempt.wsgi_request.user.is_authenticated)
-
-        stf_login_attempt = self.client.post(
-            "/dang-nhap/",
-            {"username": "nhanvien", "password": "nhanvien123"},
-            follow=True,
-        )
-        self.assertEqual(stf_login_attempt.status_code, 200)
-        self.assertFalse(stf_login_attempt.wsgi_request.user.is_authenticated)
-
-        # Tài khoản khách hàng đăng nhập bình thường
-        cust_login = self.client.post(
-            "/dang-nhap/",
-            {"username": "khachhang", "password": "123456"},
-            follow=True,
-        )
-        self.assertEqual(cust_login.status_code, 200)
-        self.assertTrue(cust_login.wsgi_request.user.is_authenticated)
-        self.client.logout()
-
-        # 3. Khách chưa đăng nhập vào /admin/dashboard/ hoặc /staff/dashboard/ phải bị đẩy về /admin/login/
-        anon_dash = self.client.get("/admin/dashboard/")
-        self.assertEqual(anon_dash.status_code, 302)
-        self.assertIn("/admin/login/", anon_dash["Location"])
-
-        # 4. Đăng nhập cổng /admin/log in -> hiển thị dashboard Xanh & Trắng, KPI và tách biệt khỏi giỏ hàng/Zalo
-        admin_user = User.objects.get(username="admin")
-        self.client.force_login(admin_user)
-        admin_home = self.client.get("/admin/")
-        self.assertEqual(admin_home.status_code, 200)
-        admin_home_html = admin_home.content.decode("utf-8")
-        self.assertIn("admin_theme.", admin_home_html)
-        self.assertIn("aq-kpi-grid", admin_home_html)
-
-        admin_ops = self.client.get("/admin/dashboard/")
-        self.assertEqual(admin_ops.status_code, 200)
-        admin_ops_html = admin_ops.content.decode("utf-8")
-        self.assertIn("AquaPlant Admin Portal", admin_ops_html)
-        self.assertNotIn("zalo.me", admin_ops_html)
-        self.assertNotIn("Giỏ hàng", admin_ops_html)
-
-        # Ngay cả khi Admin đang mở session /admin/, trang khách '/' vẫn hoàn toàn không hiện giao diện Admin
-        store_while_admin = self.client.get("/")
-        store_html = store_while_admin.content.decode("utf-8")
-        self.assertNotIn('id="account-dropdown-menu"', store_html)
-        self.assertNotIn("Quản Lý Admin", store_html)
-        self.assertIn("Đăng nhập", store_html)

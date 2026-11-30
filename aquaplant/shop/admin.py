@@ -2,10 +2,8 @@
 # CẤU HÌNH TRANG QUẢN TRỊ DJANGO ADMIN (SHOP/ADMIN.PY)
 # ==============================================================================
 
-from decimal import Decimal
 from django.contrib import admin, messages
 from django.db import transaction
-from django.db.models import Count, Q, Sum
 from django.utils.html import format_html
 from .inventory import restore_inventory_for_order, transition_order_status
 from .models import (
@@ -399,47 +397,3 @@ class AIUsageLogAdmin(admin.ModelAdmin):
 admin.site.site_header = "Hệ Thống Quản Trị Website Bán Cây Cảnh (AquaPlant)"
 admin.site.site_title = "Quản trị AquaPlant"
 admin.site.index_title = "Bảng điều khiển quản lý sản phẩm, kho FIFO và đơn hàng"
-
-_orig_admin_index = admin.site.index
-
-
-def _aquaplant_admin_index(request, extra_context=None):
-    """Bổ sung số liệu KPI trực quan và đơn hàng mới nhất vào trang chủ /admin/."""
-    order_agg = Order.objects.aggregate(
-        total_orders=Count("id"),
-        pending_orders=Count("id", filter=Q(status="pending")),
-        completed_orders=Count("id", filter=Q(status="completed")),
-        approved_rev=Sum("total_amount", filter=Q(status__in=["confirmed", "shipping", "completed"])),
-        pending_rev=Sum("total_amount", filter=Q(status="pending")),
-    )
-    prod_agg = Product.objects.aggregate(
-        active_products=Count("id", filter=Q(is_active=True)),
-        low_stock_products=Count("id", filter=Q(is_active=True, stock_quantity__lte=10)),
-    )
-    lot_agg = InventoryLot.objects.aggregate(
-        healthy_lots=Count(
-            "id", filter=Q(status__in=["healthy_submerged", "healthy_emerged"], quantity_available__gt=0)
-        ),
-        quarantined_lots=Count("id", filter=Q(status="quarantined")),
-    )
-    rev_val = order_agg["approved_rev"] or Decimal("0")
-    pend_rev_val = order_agg["pending_rev"] or Decimal("0")
-
-    merged_context = dict(extra_context or {})
-    merged_context["kpi_stats"] = {
-        "revenue_display": f"{rev_val:,.0f}₫".replace(",", "."),
-        "pending_revenue_display": f"{pend_rev_val:,.0f}₫".replace(",", "."),
-        "total_orders": order_agg["total_orders"] or 0,
-        "pending_orders": order_agg["pending_orders"] or 0,
-        "completed_orders": order_agg["completed_orders"] or 0,
-        "active_products": prod_agg["active_products"] or 0,
-        "low_stock_products": prod_agg["low_stock_products"] or 0,
-        "total_categories": Category.objects.count(),
-        "healthy_lots": lot_agg["healthy_lots"] or 0,
-        "quarantined_lots": lot_agg["quarantined_lots"] or 0,
-    }
-    merged_context["admin_recent_orders"] = list(Order.objects.order_by("-created_at")[:6])
-    return _orig_admin_index(request, extra_context=merged_context)
-
-
-admin.site.index = _aquaplant_admin_index

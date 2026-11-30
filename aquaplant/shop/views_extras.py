@@ -989,8 +989,6 @@ def policy_detail_view(request, slug):
 @login_required(login_url="login")
 def change_password_view(request):
     """Đổi mật khẩu cho người dùng đã đăng nhập (kèm Rate Limit & xóa OTP cũ nếu có)."""
-    if _is_staff_or_admin(request.user):
-        return redirect("/admin/")
     if request.method == "POST":
         ip = get_client_ip(request)
         if check_rate_limit("change_pwd", ip, limit=5):
@@ -1017,8 +1015,6 @@ def change_password_view(request):
 @login_required(login_url="login")
 def my_orders_view(request):
     """Lịch sử toàn bộ đơn đặt hàng của tài khoản đang đăng nhập kèm tab lọc trạng thái."""
-    if _is_staff_or_admin(request.user):
-        return redirect("/admin/")
     status_filter = request.GET.get("status", "").strip()
     base_qs = Order.objects.filter(user=request.user)
     counts = base_qs.aggregate(
@@ -1055,8 +1051,8 @@ def staff_dashboard_view(request):
     Bảng điều khiển kho vận dành riêng cho Quản trị viên & Nhân viên (RBAC).
     """
     if not request.user.is_authenticated:
-        messages.warning(request, "Vui lòng đăng nhập tại cổng Quản trị viên để truy cập bảng điều hành.")
-        return redirect(f"/admin/login/?next={request.path}")
+        messages.warning(request, "Vui lòng đăng nhập với tài khoản Quản trị viên hoặc Nhân viên để truy cập.")
+        return redirect("login")
 
     if not _is_staff_or_admin(request.user):
         messages.error(
@@ -1141,15 +1137,11 @@ def update_order_status(request, order_id):
 
 def print_packing_slip_view(request, order_id):
     """Trang in Phiếu giao hàng & đóng gói bọc ẩm chuẩn A4/A5 cho Staff/Admin."""
-    if not request.user.is_authenticated:
-        messages.error(request, "Vui lòng đăng nhập tại cổng Quản trị viên để in phiếu đóng gói.")
-        return redirect(f"/admin/login/?next={request.path}")
-
     if not _is_staff_or_admin(request.user):
         messages.error(
             request, "Quyền truy cập bị từ chối: Chỉ nhân viên kho và quản trị viên mới có quyền in phiếu đóng gói."
         )
-        return redirect("home")
+        return redirect("login")
 
     order = get_object_or_404(Order.objects.prefetch_related("items__product", "items__variant"), id=order_id)
     items = order.items.all()
