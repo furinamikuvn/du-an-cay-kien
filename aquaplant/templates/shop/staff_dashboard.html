@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="overflow-x-hidden">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
     <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body class="bg-[#F4F7F9] text-slate-900 font-sans min-h-screen flex flex-col">
+<body class="bg-[#F4F7F9] text-slate-900 font-sans min-h-screen flex flex-col overflow-x-hidden">
     <!-- Header Thống Nhất 100% Với Tất Cả Các Trang /admin/ -->
     <header id="header">
         <div id="branding">
@@ -29,7 +29,7 @@
                 </a>
             </div>
         </div>
-        <div id="user-tools">
+        <div id="user-tools" class="max-w-full">
             Chào mừng bạn, <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>.
             <a href="/" target="_blank" rel="noopener noreferrer">Xem trang web</a> /
             <a href="/admin/password_change/">Đổi mật khẩu</a> /
@@ -56,7 +56,7 @@
         {% endif %}
     </div>
 
-    <main id="main-content" class="flex-grow max-w-[1520px] mx-auto px-4 sm:px-6 w-full py-5 space-y-6">
+    <main id="main-content" class="flex-grow max-w-[1520px] mx-auto px-4 sm:px-6 w-full max-w-full min-w-0 py-5 space-y-6">
         <!-- Header Banner -->
         <div class="bg-white border border-[#D5E3EA] border-l-4 border-l-[#417690] rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
             <div>
@@ -108,11 +108,11 @@
 
         <!-- Cảnh báo lô cách ly -->
         {% if quarantined_count > 0 %}
-        <div class="bg-white border border-amber-300 border-l-4 border-l-amber-600 rounded-lg p-4 space-y-3 text-xs shadow-sm">
+        <div class="w-full max-w-full min-w-0 bg-white border border-amber-300 border-l-4 border-l-amber-600 rounded-lg p-4 space-y-3 text-xs shadow-sm">
             <h2 class="font-extrabold text-amber-900 uppercase flex items-center gap-2">
                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Cảnh Báo Kiểm Dịch: {{ quarantined_count }} Lô Cây Đang Cách Ly
             </h2>
-            <div class="overflow-x-auto bg-white border border-amber-200 rounded">
+            <div class="relative w-full max-w-full overflow-x-auto bg-white border border-amber-200 rounded">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-amber-50 border-b border-amber-200 font-bold text-amber-900 uppercase text-[10px]">
                         <tr>
@@ -138,7 +138,7 @@
         {% endif %}
 
         <!-- Bảng Đơn Hàng Gần Nhất -->
-        <div class="bg-white border border-[#D5E3EA] rounded-lg p-5 space-y-4 shadow-sm">
+        <div class="w-full max-w-full min-w-0 bg-white border border-[#D5E3EA] rounded-lg p-5 space-y-4 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E1ECF2]">
                 <h2 class="text-sm font-extrabold text-[#244759] flex items-center gap-2">
                     <i class="fa-solid fa-list-check text-[#417690]" aria-hidden="true"></i> Danh Sách Đơn Hàng Gần Nhất
@@ -149,7 +149,7 @@
                     <span class="px-2.5 py-1 rounded bg-[#EDF4F7] text-[#2E596E] border border-[#C5DCE6]">Hoàn tất: {{ orders_by_status.completed }}</span>
                 </div>
             </div>
-            <div class="overflow-x-auto border border-[#D5E3EA] rounded">
+            <div class="relative w-full max-w-full overflow-x-auto border border-[#D5E3EA] rounded">
                 <table class="w-full text-left text-xs min-w-[820px]">
                     <thead class="bg-[#EDF4F7] border-b border-[#C5DCE6] text-[#244759] font-extrabold uppercase text-[10px]">
                         <tr>
@@ -187,7 +187,7 @@
                                 </span>
                             </td>
                             <td class="p-3 align-top text-center space-y-1.5 whitespace-nowrap">
-                                <form method="POST" action="{% url 'update_order_status' order.id %}" class="inline-flex items-center gap-1">
+                                <form method="POST" action="{% url 'update_order_status' order.id %}" class="relative inline-flex items-center gap-1">
                                     {% csrf_token %}
                                     <label for="status-select-{{ order.id }}" class="sr-only">Trạng thái đơn {{ order.order_code }}</label>
                                     <select id="status-select-{{ order.id }}" name="status" class="bg-white border border-slate-300 rounded text-[11px] px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#417690]/30 focus:border-[#417690]">
@@ -213,14 +213,14 @@
         </div>
 
         <!-- Top Cây Bán Chạy -->
-        <div class="bg-white border border-[#D5E3EA] rounded-lg p-5 space-y-3 shadow-sm">
+        <div class="w-full max-w-full min-w-0 bg-white border border-[#D5E3EA] rounded-lg p-5 space-y-3 shadow-sm">
             <h2 class="text-sm font-extrabold text-[#244759] flex items-center gap-2">
                 <i class="fa-solid fa-seedling text-[#417690]" aria-hidden="true"></i> Top Cây Thủy Sinh Bán Chạy
             </h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {% for plant in top_plants %}
                 <div class="border border-[#D5E3EA] rounded bg-[#F9FCFD] p-3 text-xs space-y-1.5">
-                    <img src="{{ plant.display_image_url }}" alt="{{ plant.name }}" width="240" height="160" loading="lazy" class="w-full h-24 object-cover border border-slate-100 rounded-sm">
+                    <img src="{{ plant.display_image_url }}" alt="{{ plant.name }}" width="240" height="160" class="w-full h-24 object-cover border border-slate-100 rounded-sm">
                     <div class="font-bold text-slate-900 truncate">{{ plant.name }}</div>
                     <div class="flex items-center justify-between text-[11px]">
                         <span class="font-mono font-bold text-[#2E596E]">{{ plant.current_price|floatformat:0 }}₫</span>

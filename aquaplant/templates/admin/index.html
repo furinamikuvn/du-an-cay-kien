@@ -1,10 +1,5 @@
 {% extends "admin/index.html" %}
-{% load i18n static log admin_filters %}
-
-{% block extrastyle %}
-{{ block.super }}
-<link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
-{% endblock %}
+{% load i18n log admin_filters %}
 
 {% block coltype %}colM{% endblock %}
 
@@ -49,7 +44,7 @@
 {% endif %}
 
 <div class="aq-dashboard-columns">
-    <div>
+    <div style="min-width:0;">
         {% if admin_recent_orders %}
         <div class="aq-panel">
             <div class="aq-panel-header">
