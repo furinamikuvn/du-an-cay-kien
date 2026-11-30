@@ -398,7 +398,7 @@ class AIUsageLogAdmin(admin.ModelAdmin):
 
 admin.site.site_header = "Hệ Thống Quản Trị Website Bán Cây Cảnh (AquaPlant)"
 admin.site.site_title = "Quản trị AquaPlant"
-admin.site.index_title = "Bảng điều khiển quản lý sản phẩm, kho FIFO và đơn hàng"
+admin.site.index_title = "Bảng điều khiển quản lý sản phẩm, lô kho hàng và đơn hàng"
 
 _orig_admin_index = admin.site.index
 

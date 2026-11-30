@@ -12,8 +12,8 @@
 {% if kpi_stats %}
 <div class="aq-admin-hero">
     <div>
-        <span class="aq-admin-hero-kicker">Trung Tâm Quản Trị AquaPlant · Tông Xanh Trắng</span>
-        <h2>Tổng Quan Vận Hành Cửa Hàng &amp; Kho Sinh Học</h2>
+        <span class="aq-admin-hero-kicker">Trung Tâm Quản Trị AquaPlant</span>
+        <h2>Tổng Quan Vận Hành Cửa Hàng &amp; Kho Hàng</h2>
         <p>Theo dõi doanh thu, tình trạng đơn hàng, tồn kho cây thuần nước và cảnh báo lô cách ly theo thời gian thực.</p>
     </div>
     <div class="aq-quick-actions">
@@ -41,7 +41,7 @@
         <div class="aq-kpi-sub">{{ kpi_stats.total_categories }} danh mục · {{ kpi_stats.low_stock_products }} sắp hết hàng</div>
     </div>
     <div class="aq-kpi-card {% if kpi_stats.quarantined_lots > 0 %}is-warn{% endif %}">
-        <div class="aq-kpi-label">Kho Sinh Học FIFO</div>
+        <div class="aq-kpi-label">Tình Trạng Lô Kho Hàng</div>
         <div class="aq-kpi-val">{{ kpi_stats.healthy_lots }} lô khỏe</div>
         <div class="aq-kpi-sub">{{ kpi_stats.quarantined_lots }} lô đang cách ly kiểm dịch</div>
     </div>
@@ -54,7 +54,7 @@
         <div class="aq-panel">
             <div class="aq-panel-header">
                 <span>Đơn Đặt Hàng Gần Nhất</span>
-                <a href="/admin/shop/order/" style="font-size:12px;font-weight:700;color:#2F5C3E;">Xem toàn bộ đơn hàng →</a>
+                <a href="/admin/shop/order/" style="font-size:12px;font-weight:700;color:#2E596E;">Xem toàn bộ đơn hàng →</a>
             </div>
             <div style="overflow-x:auto;">
                 <table class="aq-orders-table">
@@ -71,17 +71,17 @@
                     <tbody>
                         {% for ord in admin_recent_orders %}
                         <tr>
-                            <td style="font-weight:700;color:#23442E;white-space:nowrap;">{{ ord.order_code }}</td>
+                            <td style="font-weight:700;color:#244759;white-space:nowrap;">{{ ord.order_code }}</td>
                             <td>{{ ord.customer_name }} <span style="color:#64748B;">({{ ord.phone }})</span></td>
                             <td>{{ ord.get_payment_method_display }}</td>
                             <td style="font-weight:700;color:#BE123C;white-space:nowrap;">{{ ord.total_amount|floatformat:0 }}₫</td>
                             <td style="white-space:nowrap;">
-                                <span class="aq-pill {% if ord.status == 'completed' %}aq-pill-green{% elif ord.status == 'pending' %}aq-pill-amber{% elif ord.status == 'cancelled' %}aq-pill-rose{% else %}aq-pill-sky{% endif %}">
+                                <span class="aq-pill {% if ord.status == 'completed' %}aq-pill-blue{% elif ord.status == 'pending' %}aq-pill-amber{% elif ord.status == 'cancelled' %}aq-pill-rose{% else %}aq-pill-sky{% endif %}">
                                     {{ ord.get_status_display }}
                                 </span>
                             </td>
                             <td style="white-space:nowrap;">
-                                <a href="/admin/shop/order/{{ ord.id }}/change/" style="font-weight:700;color:#2F5C3E;">Chi tiết</a>
+                                <a href="/admin/shop/order/{{ ord.id }}/change/" style="font-weight:700;color:#2E596E;">Chi tiết</a>
                             </td>
                         </tr>
                         {% endfor %}

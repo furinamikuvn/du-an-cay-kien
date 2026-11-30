@@ -189,11 +189,6 @@
         <!-- Thanh Điều Hướng Tính Năng Thủy Sinh (Secondary Navigation - Tô Đậm Mục Đang Chọn) -->
         <div class="bg-[#F5F8F5] border-t border-slate-200 relative">
             <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 relative flex items-center justify-between">
-                <a href="{% url 'home' %}#home-sidebar-filters"
-                   class="hidden lg:inline-flex items-center gap-2 w-[264px] xl:w-[280px] mr-5 px-3.5 py-2.5 bg-[#2F5C3E] hover:bg-[#23442E] text-white font-extrabold text-xs uppercase tracking-wider flex-shrink-0 transition">
-                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
-                    <span>Danh Mục Sản Phẩm</span>
-                </a>
                 <div id="subnav-scroller" class="flex-1 flex items-center justify-between overflow-x-auto no-scrollbar pr-8 md:pr-0">
                     <nav aria-label="Điều hướng chính" class="flex items-center gap-1 text-xs whitespace-nowrap">
                         <a href="{% url 'home' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'product_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">

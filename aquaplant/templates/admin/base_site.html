@@ -5,6 +5,10 @@
 
 {% block extrastyle %}
 {{ block.super }}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'css/admin_theme.css' %}">
 {% endblock %}
 
@@ -13,8 +17,8 @@
     <a href="{% url 'admin:index' %}" class="aq-brand-link">
         <span class="aq-brand-badge">AP</span>
         <span>
-            <span class="aq-brand-title" style="display:block;">AquaPlant Admin Portal</span>
-            <span class="aq-brand-sub" style="display:block;">Hệ thống quản trị cây thủy sinh, kho FIFO &amp; đơn hàng</span>
+            <span class="aq-brand-title">AquaPlant Admin Portal</span>
+            <span class="aq-brand-sub">Hệ thống quản trị cây thủy sinh, lô kho hàng &amp; đơn hàng</span>
         </span>
     </a>
 </div>
@@ -22,14 +26,6 @@
 
 {% block nav-global %}
 {% if user.is_active and user.is_staff %}
-<nav class="aq-admin-nav" aria-label="Điều hướng nhanh quản trị">
-    <a href="{% url 'admin:index' %}" class="{% if request.path == '/admin/' %}is-active{% endif %}">Tổng Quan</a>
-    <a href="/admin/dashboard/" class="{% if '/dashboard/' in request.path %}is-active{% endif %}">Điều Hành Kho &amp; Đơn FIFO</a>
-    <a href="/admin/shop/product/" class="{% if '/admin/shop/product/' in request.path %}is-active{% endif %}">Sản Phẩm Cây</a>
-    <a href="/admin/shop/order/" class="{% if '/admin/shop/order/' in request.path %}is-active{% endif %}">Đơn Hàng</a>
-    <a href="/admin/shop/inventorylot/" class="{% if '/admin/shop/inventorylot/' in request.path %}is-active{% endif %}">Lô Kho FIFO</a>
-    <a href="/admin/shop/coupon/" class="{% if '/admin/shop/coupon/' in request.path %}is-active{% endif %}">Mã Giảm Giá</a>
-    <a href="/" target="_blank" rel="noopener noreferrer" class="aq-nav-store">Mở Cửa Hàng Khách ↗</a>
-</nav>
+    {% include "admin/_portal_nav.html" %}
 {% endif %}
 {% endblock %}
