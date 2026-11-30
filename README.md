@@ -6,29 +6,46 @@
 > **Website chạy thử trực tuyến:** [https://du-an-cay-kien.onrender.com/](https://du-an-cay-kien.onrender.com/)  
 > **Kho mã nguồn GitHub:** [https://github.com/furinamikuvn/du-an-cay-kien](https://github.com/furinamikuvn/du-an-cay-kien)  
 > **Frontend:** HTML5, Vanilla JavaScript, Tailwind CSS v3 biên dịch tĩnh (~34 KB), ảnh tối ưu WebP  
-> **Backend:** Python 3.12, Django, Gunicorn, WhiteNoise, Pydantic, Pillow, Requests  
-> **Cơ sở dữ liệu & Cache:** SQLite 3 (môi trường cục bộ) / PostgreSQL SSL trên Render + DatabaseCache (`aquaplant_cache_table`) / RedisCache  
-> **Tích hợp ngoài:** Google Gemini Multimodal (`google-genai`), Agnes AI Image, VietQR Quick Link (`qr_only`), Email đa kênh (HTTPS Webhook / Resend API / SMTP)
+> **Backend (Core Tech Stack):** **100% Python (3.12) + Django Framework (mô hình MVT)**  
+> **Cơ sở dữ liệu & Cache:** SQLite 3 (cục bộ) / PostgreSQL SSL (Render) + DatabaseCache (`aquaplant_cache_table`) / RedisCache  
+> **Thư viện Python bổ trợ & Dịch vụ ngoài:** Gunicorn, WhiteNoise, `psycopg[binary]`, `dj-database-url`, `python-dotenv`, Pillow, `google-genai`, Pydantic, Requests
 
-> 📌 **Lưu ý quan trọng về thư mục mã nguồn:** Toàn bộ mã nguồn đang vận hành trên Production (`Render`) và kiểm thử hiện tại nằm trong thư mục **`ban_rut_gon/`**. Các thư mục/tệp kế thừa ở gốc repo (`aquashop/`, `seed_master_data.py`, `test_system_integration.py`...) chỉ được giữ lại để đối chiếu lịch sử phát triển.
+> 📌 **Lưu ý quan trọng về thư mục mã nguồn:** Toàn bộ mã nguồn chính thức đang vận hành trên Production (`Render`) và kiểm thử hiện tại nằm trong thư mục **`aquaplant/`**. Các thư mục/tệp kế thừa ở gốc repo (`aquashop/`, `seed_master_data.py`, `test_system_integration.py`...) chỉ được giữ lại để đối chiếu lịch sử phát triển.
 
 ---
 
 ## 📋 MỤC LỤC
-1. [Yêu cầu hệ thống tiên quyết](#1-yêu-cầu-hệ-thống-tiên-quyết)
-2. [Hướng dẫn cài đặt & chạy cục bộ](#2-hướng-dẫn-cài-đặt--chạy-cục-bộ)
-3. [Biến môi trường cấu hình](#3-biến-môi-trường-cấu-hình)
-4. [Tài khoản thử nghiệm & quy tắc bảo mật](#4-tài-khoản-thử-nghiệm--quy-tắc-bảo-mật)
-5. [Cấu trúc mã nguồn thực tế (`ban_rut_gon/`)](#5-cấu-trúc-mã-nguồn-thực-tế-ban_rut_gon)
-6. [Các tính năng đã cài đặt](#6-các-tính-năng-đã-cài-đặt)
-7. [Kiểm thử tự động & Quy chuẩn mã hóa](#7-kiểm-thử-tự-động--quy-chuẩn-mã-hóa)
-8. [Triển khai trên Render](#8-triển-khai-trên-render)
-9. [Xử lý lỗi thường gặp](#9-xử-lý-lỗi-thường-gặp)
-10. [Nguồn gốc tài nguyên hình ảnh & Bản quyền](#10-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền)
+1. [Kiến trúc công nghệ & Phân tách thư viện bổ trợ](#1-kiến-trúc-công-nghệ--phân-tách-thư-viện-bổ-trợ)
+2. [Yêu cầu hệ thống tiên quyết](#2-yêu-cầu-hệ-thống-tiên-quyết)
+3. [Hướng dẫn cài đặt & chạy cục bộ](#3-hướng-dẫn-cài-đặt--chạy-cục-bộ)
+4. [Biến môi trường cấu hình](#4-biến-môi-trường-cấu-hình)
+5. [Tài khoản thử nghiệm & quy tắc bảo mật](#5-tài-khoản-thử-nghiệm--quy-tắc-bảo-mật)
+6. [Cấu trúc mã nguồn thực tế (`aquaplant/`)](#6-cấu-trúc-mã-nguồn-thực-tế-aquaplant)
+7. [Các tính năng đã cài đặt](#7-các-tính-năng-đã-cài-đặt)
+8. [Kiểm thử tự động & Quy chuẩn mã hóa](#8-kiểm-thử-tự-động--quy-chuẩn-mã-hóa)
+9. [Triển khai trên Render](#9-triển-khai-trên-render)
+10. [Xử lý lỗi thường gặp](#10-xử-lý-lỗi-thường-gặp)
+11. [Nguồn gốc tài nguyên hình ảnh & Bản quyền](#11-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền)
 
 ---
 
-## 1. YÊU CẦU HỆ THỐNG TIÊN QUYẾT
+## 1. KIẾN TRÚC CÔNG NGHỆ & PHÂN TÁCH THƯ VIỆN BỔ TRỢ
+
+Về mặt **ngôn ngữ và Framework cốt lõi**, hệ thống sử dụng **100% Python + Django Framework** theo mô hình **MVT (Model - View - Template)**, giữ nguyên định hướng công nghệ ban đầu. 9 gói còn lại trong `aquaplant/requirements.txt` không phải framework web mới mà là **các thư viện Python bổ trợ (`pip install`)** gắn thêm vào Django để chạy tính năng và triển khai thực tế:
+
+1. **Nhóm bắt buộc khi đưa Django lên mạng (Render):**
+   * `gunicorn`: Máy chủ WSGI chạy ứng dụng Python đa tiến trình trên môi trường thật (thay cho `manage.py runserver` vốn chỉ dùng lúc phát triển cục bộ).
+   * `whitenoise`: Giúp Django tự nén (Gzip/Brotli) và phục vụ tệp tĩnh CSS/JS/ảnh trực tiếp trên Render.
+   * `psycopg[binary]` và `dj-database-url`: Cầu nối giúp Django kết nối với cơ sở dữ liệu **PostgreSQL** qua SSL trên đám mây (khi chạy dưới máy cá nhân vẫn dùng **SQLite 3** có sẵn trong Python).
+   * `python-dotenv`: Đọc tệp `.env` để tách mật khẩu và API key khỏi mã nguồn.
+2. **Nhóm xử lý ảnh chuẩn của Django:**
+   * `Pillow`: Thư viện xử lý ảnh của Python — điều kiện bắt buộc của kiểu `ImageField` trong Django để tải ảnh sản phẩm, kiểm định tệp hợp lệ và tối ưu sang `.webp`.
+3. **Nhóm gọi API phụ trợ (Trợ lý AI & gửi mail OTP):**
+   * `google-genai`, `pydantic`, `requests`: Các thư viện Python dùng để gửi ảnh sang Gemini/Agnes AI, kiểm tra chặt cấu trúc JSON trả về (`pydantic`) và gọi HTTP tới Webhook gửi thư OTP (`requests`).
+
+---
+
+## 2. YÊU CẦU HỆ THỐNG TIÊN QUYẾT
 
 | Công cụ | Phiên bản yêu cầu | Cách kiểm tra |
 |---|---|---|
@@ -40,12 +57,12 @@
 
 ---
 
-## 2. HƯỚNG DẪN CÀI ĐẶT & CHẠY CỤC BỘ
+## 3. HƯỚNG DẪN CÀI ĐẶT & CHẠY CỤC BỘ
 
-### Bước 1: Sao chép mã nguồn và đi vào thư mục `ban_rut_gon/`
+### Bước 1: Sao chép mã nguồn và đi vào thư mục `aquaplant/`
 ```bash
 git clone https://github.com/furinamikuvn/du-an-cay-kien.git
-cd du-an-cay-kien/ban_rut_gon
+cd du-an-cay-kien/aquaplant
 ```
 
 ### Bước 2: Tạo và kích hoạt môi trường ảo (`venv`)
@@ -95,7 +112,7 @@ Các đường dẫn chính để truy cập:
 
 ---
 
-## 3. BIẾN MÔI TRƯỜNG CẤU HÌNH
+## 4. BIẾN MÔI TRƯỜNG CẤU HÌNH
 
 Hệ thống đọc cấu hình qua biến môi trường (hỗ trợ tệp `.env` ở máy cá nhân qua `python-dotenv`, không commit `.env` lên Git):
 
@@ -109,7 +126,7 @@ Hệ thống đọc cấu hình qua biến môi trường (hỗ trợ tệp `.en
 
 ---
 
-## 4. TÀI KHOẢN THỬ NGHIỆM & QUY TẮC BẢO MẬT
+## 5. TÀI KHOẢN THỬ NGHIỆM & QUY TẮC BẢO MẬT
 
 | Loại tài khoản | Tên đăng nhập | Mật khẩu cục bộ (`DEBUG=True`) | Phạm vi quyền |
 |---|---|---|---|
@@ -121,11 +138,12 @@ Hệ thống đọc cấu hình qua biến môi trường (hỗ trợ tệp `.en
 
 ---
 
-## 5. CẤU TRÚC MÃ NGUỒN THỰC TẾ (`ban_rut_gon/`)
+## 6. CẤU TRÚC MÃ NGUỒN THỰC TẾ (`aquaplant/`)
 
 ```text
 du-an-cay-kien/
-└── ban_rut_gon/                     # Mã nguồn chính đang chạy Production & Test
+├── render.yaml                      # Cấu hình Render ở gốc repo (rootDir: aquaplant)
+└── aquaplant/                       # Mã nguồn chính đang chạy Production & Test
     ├── config/
     │   ├── settings.py              # Cấu hình Django, SQLite/PostgreSQL SSL, DatabaseCache/Redis, CSP, AI, Mail, VietQR
     │   ├── urls.py                  # Định tuyến gốc, Django Admin, phục vụ media an toàn
@@ -157,18 +175,18 @@ du-an-cay-kien/
     ├── build.sh / render.yaml       # Kịch bản build, migrate, createcachetable, collectstatic & deploy Render
     ├── seed_data.py                 # Khởi tạo dữ liệu mẫu & bảo vệ mật khẩu trên Production
     ├── pyproject.toml / .flake8     # Chuẩn Black & Flake8 (max-line-length = 120)
-    ├── requirements.txt             # 10 thư viện chạy ứng dụng
+    ├── requirements.txt             # Django + 9 thư viện Python bổ trợ
     └── requirements-dev.txt         # Công cụ phát triển (black, flake8, autopep8)
 ```
 
 ---
 
-## 6. CÁC TÍNH NĂNG ĐÃ CÀI ĐẶT
+## 7. CÁC TÍNH NĂNG ĐÃ CÀI ĐẶT
 
 1. **Danh mục, tìm kiếm & lọc sinh thái (`/`):** Lọc theo danh mục, từ khóa tên thường/tên khoa học, vị trí trồng (`Tiền cảnh`, `Trung cảnh`, `Hậu cảnh`, `Gắn giá thể`), nhu cầu CO2 và sắp xếp theo giá thực tế sau khuyến mãi.
 2. **Chi tiết cây & hồ sơ sinh học 8 chỉ số (`/san-pham/<slug>/`):** Album ảnh chụp thực tế, chọn biến thể quy cách cập nhật giá/tồn kho tức thì, 3 thẻ nội dung (Mô tả kỹ thuật, Hướng dẫn cắm, Nhân giống) và đánh giá 1–5 sao (giới hạn 5 lượt/10 phút).
 3. **Trợ lý AI quét ảnh góc bàn & ghép phối cảnh (`/tro-ly-chon-cay/`):** Chế độ lọc 4 trục thông số hồ không cần AI và chế độ tải ảnh góc bàn (tối đa 5 MB, kiểm định định dạng bằng Pillow) gọi Gemini Vision gợi ý kích thước bể + cây thật từ kho, sau đó đăng nhập để ghép ảnh bể lên chính ảnh bàn qua Agnes AI / Gemini Image có thanh kéo so sánh trước/sau và khóa hạn mức ngày/tháng.
-4. **Tính số lượng cây & 10 combo bố cục mẫu (`/tinh-so-luong-cay/`, `/bo-cuc-mau/`):** Tính số cốc cây hoặc bao phân nền từ chiều dài x rộng (kiểm soát ngưỡng `1`–`1000` cm chống tràn số) kèm thêm giỏ 1 chạm; trang combo hỗ trợ bỏ tích từng cây để tính lại tổng tiền động.
+4. **Tính số lượng cây & 10 combo bố cục mẫu (`/tinh-so-luong-cay/`, `/bo-cuc-mau/`):** Tính số cốc cây hoặc bao phân nền từ kích thước vùng trồng (`1`–`1000` cm, chặn tràn số) kèm thêm giỏ 1 chạm; trang combo hỗ trợ bỏ tích từng cây để cập nhật tổng tiền động.
 5. **Giỏ hàng hai chế độ & mã giảm giá (`/cart/`, `/apply-coupon/`):** Hỗ trợ sản phẩm mặc định và biến thể `product_id:variant_id` trong session, kiểm tra tồn kho, áp mã `Coupon` theo ngày hiệu lực, đơn tối thiểu, tổng lượt dùng và lượt dùng/người dùng.
 6. **Đặt hàng tinh gọn COD / VietQR & trừ kho FIFO (`/checkout/`):** Không bắt buộc đăng nhập hay nhập Email, chuẩn hóa SĐT Việt Nam; khóa giao dịch `transaction.atomic` + `select_for_update` theo thứ tự `(product.id, variant.id)` và trừ từng lô `InventoryLot` khỏe mạnh cũ nhất trước, bỏ qua lô đang cách ly/hết hạn. Nếu chọn VietQR sẽ hiển thị mã QR chuẩn `qr_only` tự điền số tiền & mã đơn kèm khung cảnh báo đồ án (ẩn số tài khoản & tên người nhận).
 7. **Tra cứu đơn hàng bảo mật 2 yếu tố (`/tra-cuu-don-hang/`):** Quản trị/nhân viên xem mọi đơn; thành viên xem đơn của mình; khách không đăng nhập tự xem lại tối đa 10 đơn trong phiên hiện tại hoặc nhập đồng thời `Mã đơn (HD-...) + Số điện thoại` khi dùng thiết bị khác.
@@ -179,17 +197,17 @@ du-an-cay-kien/
 
 ---
 
-## 7. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
+## 8. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
 
-Chạy toàn bộ kiểm thử trong thư mục `ban_rut_gon/`:
+Chạy toàn bộ kiểm thử trong thư mục `aquaplant/`:
 
 ```bash
-cd ban_rut_gon
+cd aquaplant
 python manage.py check
 python manage.py test shop.tests
 ```
 
-* **Bộ kiểm thử `shop/tests.py`:** Gồm **30 kịch bản (`TC01` – `TC30`)** bao quát đăng ký/đăng nhập/OTP 6 số, tìm kiếm & lọc sinh thái, giỏ hàng biến thể, mã giảm giá, đặt hàng COD/VietQR, trừ kho & hoàn kho FIFO, tra cứu đơn 2 yếu tố, AI Mock API & chặn tràn số, chống giả mạo IP, CSP không `unsafe-inline`, lọc XSS và giới hạn tần suất.
+* **Bộ kiểm thử `shop/tests.py`:** Gồm **30 kịch bản (`TC01` – `TC30`)** bao quát đầy đủ nghiệp vụ và bảo mật toàn hệ thống.
 * **Kiểm tra định dạng & lỗi tĩnh Python:**
   ```bash
   python -m black --check .
@@ -199,27 +217,28 @@ python manage.py test shop.tests
 
 ---
 
-## 8. TRIỂN KHAI TRÊN RENDER
+## 9. TRIỂN KHAI TRÊN RENDER
 
-Cấu hình chuẩn nằm trong `ban_rut_gon/render.yaml` và `ban_rut_gon/build.sh`:
+Cấu hình chuẩn nằm trong `render.yaml` (`rootDir: aquaplant`), `aquaplant/render.yaml` và `aquaplant/build.sh`:
+* **Root Directory:** `aquaplant`
 * **Build Command:** `./build.sh` (`pip install -r requirements.txt` -> `collectstatic` -> `migrate` -> `createcachetable` -> `python seed_data.py`).
 * **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`.
 * Phục vụ tệp tĩnh qua **WhiteNoise** (`CompressedStaticFilesStorage`).
 
 ---
 
-## 9. XỬ LÝ LỖI THƯỜNG GẶP
+## 10. XỬ LÝ LỖI THƯỜNG GẶP
 
 * **PowerShell báo lỗi không chạy được `Activate.ps1`:** Chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` rồi kích hoạt lại `.\venv\Scripts\Activate.ps1`.
 * **Cổng `8080` hoặc `8000` đang bị chiếm:** Đổi sang cổng khác, ví dụ `python manage.py runserver 8088`.
-* **Lỗi `No module named django`:** Kiểm tra đã kích hoạt đúng `venv` trong `ban_rut_gon/` và đã chạy `pip install -r requirements.txt`.
+* **Lỗi `No module named django`:** Kích hoạt đúng `venv` trong `aquaplant/` và chạy lại `pip install -r requirements.txt`.
 * **Lỗi `no such table: aquaplant_cache_table`:** Chạy `python manage.py createcachetable` trước khi bật server.
 
 ---
 
-## 10. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN
+## 11. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN
 
-Toàn bộ ảnh gốc cây thủy sinh và bố cục mẫu được tuyển chọn từ nguồn mở **Wikimedia Commons** (Creative Commons / Public Domain) và đã được chuyển đổi tối ưu sang định dạng **WebP** trong `ban_rut_gon/static/images/` & `ban_rut_gon/media/`:
+Toàn bộ ảnh gốc cây thủy sinh và bố cục mẫu được tuyển chọn từ nguồn mở **Wikimedia Commons** (Creative Commons / Public Domain) và đã được chuyển đổi tối ưu sang định dạng **WebP** trong `aquaplant/static/images/` & `aquaplant/media/`:
 
 | Tệp WebP | Đối tượng / Loài cây | Nguồn Wikimedia Commons | Tác giả | Giấy phép |
 | :--- | :--- | :--- | :--- | :--- |

@@ -1,4 +1,4 @@
-# 🌿 AQUAPLANT - MÃ NGUỒN CHÍNH THỨC (`ban_rut_gon/`)
+# 🌿 AQUAPLANT - MÃ NGUỒN CHÍNH THỨC (`aquaplant/`)
 
 > **Đồ án môn học:** Nhập môn Công nghệ thông tin — Xây dựng Website Bán Hàng Thực Vật Thủy Sinh  
 > **Đơn vị thực hiện:** Nhóm lớp `26CTT2` — Khoa Công nghệ Thông tin, Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM  
@@ -6,27 +6,44 @@
 > **Website chạy thử trực tuyến:** [https://du-an-cay-kien.onrender.com/](https://du-an-cay-kien.onrender.com/)  
 > **Kho mã nguồn GitHub:** [https://github.com/furinamikuvn/du-an-cay-kien](https://github.com/furinamikuvn/du-an-cay-kien)  
 > **Frontend:** HTML5, Vanilla JavaScript, Tailwind CSS v3 biên dịch tĩnh (~34 KB), ảnh WebP  
-> **Backend:** Python 3.12, Django, Gunicorn, WhiteNoise, Pydantic, Pillow, Requests  
+> **Backend (Core Tech Stack):** **100% Python (3.12) + Django Framework (mô hình MVT)**  
 > **Cơ sở dữ liệu & Cache:** SQLite 3 (local) / PostgreSQL SSL (Render) + DatabaseCache (`aquaplant_cache_table`) / RedisCache  
-> **Tích hợp ngoài:** Google Gemini Multimodal (`google-genai`), Agnes AI Image, VietQR Quick Link (`qr_only`), Email đa kênh (HTTPS Webhook / Resend API / SMTP)
+> **Thư viện Python bổ trợ & Dịch vụ ngoài:** Gunicorn, WhiteNoise, `psycopg[binary]`, `dj-database-url`, `python-dotenv`, Pillow, `google-genai`, Pydantic, Requests
 
 ---
 
 ## 📋 MỤC LỤC
-1. [Yêu cầu hệ thống tiên quyết](#1-yêu-cầu-hệ-thống-tiên-quyết)
-2. [Hướng dẫn cài đặt & khởi chạy từ thư mục `ban_rut_gon/`](#2-hướng-dẫn-cài-đặt--khởi-chạy-từ-thư-mục-ban_rut_gon)
-3. [Biến môi trường cấu hình](#3-biến-môi-trường-cấu-hình)
-4. [Tài khoản thử nghiệm & quy tắc bảo mật](#4-tài-khoản-thử-nghiệm--quy-tắc-bảo-mật)
-5. [Cấu trúc mã nguồn trong `ban_rut_gon/`](#5-cấu-trúc-mã-nguồn-trong-ban_rut_gon)
-6. [Các tính năng đã cài đặt](#6-các-tính-năng-đã-cài-đặt)
-7. [Kiểm thử tự động & Quy chuẩn mã hóa](#7-kiểm-thử-tự-động--quy-chuẩn-mã-hóa)
-8. [Triển khai trên Render](#8-triển-khai-trên-render)
-9. [Xử lý lỗi thường gặp](#9-xử-lý-lỗi-thường-gặp)
-10. [Nguồn gốc tài nguyên hình ảnh & Bản quyền](#10-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền)
+1. [Kiến trúc công nghệ & Phân tách thư viện bổ trợ](#1-kiến-trúc-công-nghệ--phân-tách-thư-viện-bổ-trợ)
+2. [Yêu cầu hệ thống tiên quyết](#2-yêu-cầu-hệ-thống-tiên-quyết)
+3. [Hướng dẫn cài đặt & khởi chạy từ thư mục `aquaplant/`](#3-hướng-dẫn-cài-đặt--khởi-chạy-từ-thư-mục-aquaplant)
+4. [Biến môi trường cấu hình](#4-biến-môi-trường-cấu-hình)
+5. [Tài khoản thử nghiệm & quy tắc bảo mật](#5-tài-khoản-thử-nghiệm--quy-tắc-bảo-mật)
+6. [Cấu trúc mã nguồn trong `aquaplant/`](#6-cấu-trúc-mã-nguồn-trong-aquaplant)
+7. [Các tính năng đã cài đặt](#7-các-tính-năng-đã-cài-đặt)
+8. [Kiểm thử tự động & Quy chuẩn mã hóa](#8-kiểm-thử-tự-động--quy-chuẩn-mã-hóa)
+9. [Triển khai trên Render](#9-triển-khai-trên-render)
+10. [Xử lý lỗi thường gặp](#10-xử-lý-lỗi-thường-gặp)
+11. [Nguồn gốc tài nguyên hình ảnh & Bản quyền](#11-nguồn-gốc-tài-nguyên-hình-ảnh--bản-quyền)
 
 ---
 
-## 1. YÊU CẦU HỆ THỐNG TIÊN QUYẾT
+## 1. KIẾN TRÚC CÔNG NGHỆ & PHÂN TÁCH THƯ VIỆN BỔ TRỢ
+
+Về mặt **ngôn ngữ và Framework cốt lõi**, toàn bộ Backend của dự án được xây dựng bằng **100% Python + Django Framework** (mô hình MVT), không thay đổi nền tảng công nghệ so với đề xuất nghiên cứu ban đầu. 9 gói còn lại trong `requirements.txt` là **các thư viện Python bổ trợ (`pip install`)** gắn vào Django theo 3 nhóm:
+
+1. **Nhóm vận hành đám mây Render & kết nối CSDL:**
+   * `gunicorn`: Máy chủ WSGI chạy ứng dụng Python đa tiến trình trên Production (thay cho `manage.py runserver` chỉ dùng lúc thử nghiệm cục bộ).
+   * `whitenoise`: Tự nén và phục vụ tệp tĩnh CSS/JS/ảnh trực tiếp trên Render.
+   * `psycopg[binary]` & `dj-database-url`: Cầu nối kết nối PostgreSQL qua SSL trên đám mây (ở máy cá nhân vẫn dùng SQLite 3 tích hợp sẵn trong Python).
+   * `python-dotenv`: Nạp biến môi trường từ `.env` để không lưu bí mật trong mã nguồn.
+2. **Nhóm xử lý ảnh chuẩn của Django:**
+   * `Pillow`: Thư viện xử lý ảnh bắt buộc đối với `ImageField` trong Django để kiểm định định dạng ảnh tải lên và chuyển đổi sang `.webp`.
+3. **Nhóm giao tiếp API phụ trợ (Trợ lý AI & Email OTP):**
+   * `google-genai`, `pydantic`, `requests`: Gửi ảnh phân tích tới Gemini/Agnes AI, kiểm tra cấu trúc JSON trả về và gọi HTTP tới Webhook gửi thư OTP.
+
+---
+
+## 2. YÊU CẦU HỆ THỐNG TIÊN QUYẾT
 
 | Công cụ | Phiên bản yêu cầu | Cách kiểm tra |
 |---|---|---|
@@ -36,12 +53,12 @@
 
 ---
 
-## 2. HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY TỪ THƯ MỤC `ban_rut_gon/`
+## 3. HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY TỪ THƯ MỤC `aquaplant/`
 
-### Bước 1: Sao chép mã nguồn và chuyển vào `ban_rut_gon/`
+### Bước 1: Sao chép mã nguồn và chuyển vào `aquaplant/`
 ```bash
 git clone https://github.com/furinamikuvn/du-an-cay-kien.git
-cd du-an-cay-kien/ban_rut_gon
+cd du-an-cay-kien/aquaplant
 ```
 
 ### Bước 2: Tạo và kích hoạt môi trường ảo (`venv`)
@@ -88,7 +105,7 @@ Các đường dẫn truy cập nhanh:
 
 ---
 
-## 3. BIẾN MÔI TRƯỜNG CẤU HÌNH
+## 4. BIẾN MÔI TRƯỜNG CẤU HÌNH
 
 | Nhóm biến | Tên biến chính | Ý nghĩa |
 |---|---|---|
@@ -100,7 +117,7 @@ Các đường dẫn truy cập nhanh:
 
 ---
 
-## 4. TÀI KHOẢN THỬ NGHIỆM & QUY TẮC BẢO MẬT
+## 5. TÀI KHOẢN THỬ NGHIỆM & QUY TẮC BẢO MẬT
 
 | Loại tài khoản | Tên đăng nhập | Mật khẩu cục bộ (`DEBUG=True`) | Quyền hạn |
 |---|---|---|---|
@@ -112,10 +129,10 @@ Các đường dẫn truy cập nhanh:
 
 ---
 
-## 5. CẤU TRÚC MÃ NGUỒN TRONG `ban_rut_gon/`
+## 6. CẤU TRÚC MÃ NGUỒN TRONG `aquaplant/`
 
 ```text
-ban_rut_gon/
+aquaplant/
 ├── config/
 │   ├── settings.py              # Cấu hình CSDL 2 chế độ, DatabaseCache/Redis, CSP, AI, Mail, VietQR
 │   ├── urls.py                  # Định tuyến gốc, Django Admin, phục vụ media an toàn
@@ -148,13 +165,13 @@ ban_rut_gon/
 ├── seed_data.py                 # Khởi tạo dữ liệu mẫu & kiểm tra độ mạnh mật khẩu Production
 ├── pyproject.toml / .flake8     # Cấu hình Black & Flake8 (max-line-length = 120)
 ├── manage.py                    # Tệp điều khiển Django CLI
-├── requirements.txt             # 10 thư viện Production
+├── requirements.txt             # Django + 9 thư viện Python bổ trợ
 └── requirements-dev.txt         # Công cụ phát triển (black, flake8, autopep8)
 ```
 
 ---
 
-## 6. CÁC TÍNH NĂNG ĐÃ CÀI ĐẶT
+## 7. CÁC TÍNH NĂNG ĐÃ CÀI ĐẶT
 
 1. **Danh mục, tìm kiếm & lọc sinh thái (`/`):** Tìm kiếm theo tên thường và tên khoa học, lọc theo vị trí trồng (`Tiền cảnh`, `Trung cảnh`, `Hậu cảnh`, `Gắn giá thể`), nhu cầu CO2 và sắp xếp theo giá thực tế sau khuyến mãi.
 2. **Chi tiết cây & hồ sơ sinh học 8 chỉ số (`/san-pham/<slug>/`):** Album ảnh chụp thực tế, chọn biến thể quy cách cập nhật giá/tồn kho tức thì, 3 thẻ nội dung kỹ thuật và đánh giá 1–5 sao (giới hạn 5 lượt/10 phút).
@@ -170,7 +187,7 @@ ban_rut_gon/
 
 ---
 
-## 7. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
+## 8. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
 
 ### 1. Chạy kiểm thử tự động (30 Test Cases)
 ```bash
@@ -188,16 +205,17 @@ Cấu hình trong `pyproject.toml` và `.flake8` với độ dài dòng tối đ
 
 ---
 
-## 8. TRIỂN KHAI TRÊN RENDER
+## 9. TRIỂN KHAI TRÊN RENDER
 
 Cấu hình triển khai nằm tại `render.yaml` và `build.sh`:
+* **Root Directory:** `aquaplant`
 * **Build Command:** `./build.sh` (cài `requirements.txt`, chạy `collectstatic`, `migrate`, `createcachetable` và `seed_data.py`).
 * **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120`.
 * Phục vụ tệp tĩnh qua **WhiteNoise** (`CompressedStaticFilesStorage`).
 
 ---
 
-## 9. XỬ LÝ LỖI THƯỜNG GẶP
+## 10. XỬ LÝ LỖI THƯỜNG GẶP
 
 * **`Activate.ps1 cannot be loaded because running scripts is disabled`:** Chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` rồi kích hoạt lại `.\venv\Scripts\Activate.ps1`.
 * **`Error: That port is already in use`:** Đổi sang cổng khác, ví dụ `python manage.py runserver 8088`.
@@ -206,7 +224,7 @@ Cấu hình triển khai nằm tại `render.yaml` và `build.sh`:
 
 ---
 
-## 10. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN
+## 11. NGUỒN GỐC TÀI NGUYÊN HÌNH ẢNH & BẢN QUYỀN
 
 Toàn bộ ảnh gốc cây thủy sinh và bố cục hồ trong `static/images/` & `media/` được tuyển chọn từ nguồn mở **Wikimedia Commons** (Creative Commons / Public Domain) và chuyển đổi tối ưu sang **WebP**:
 

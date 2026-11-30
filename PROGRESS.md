@@ -1,4 +1,4 @@
-# PROGRESS — AquaPlant Shop (ban_rut_gon)
+# PROGRESS — AquaPlant Shop (aquaplant)
 
 ## Phase Hiện Tại: **Hoàn Tất Lộ Trình P0 → P3 & Cổng G3 Red-Team Audit (Sẵn Sàng Xuất Xưởng; `INF-02` Hoãn Theo D8)**
 
