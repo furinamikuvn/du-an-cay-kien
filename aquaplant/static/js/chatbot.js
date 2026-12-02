@@ -305,27 +305,63 @@
             });
         });
 
-        // Điều khiển Nút Tròn Nổi & Popup
+        // Điều khiển Nút "Hỗ trợ" thu gọn -> xổ 3 nút tròn & Popup Chatbot
+        var supportWrapper = document.getElementById("aq-support-wrapper");
+        var supportToggle = document.getElementById("aq-support-toggle");
+        var supportMenu = document.getElementById("aq-support-menu");
+        var supportChevron = document.getElementById("aq-support-chevron");
         var fab = document.getElementById("aq-chatbot-fab");
         var popup = document.getElementById("aq-chatbot-popup");
         var closeBtn = document.getElementById("aq-chatbot-close");
 
-        if (fab && popup) {
-            function openPopup() {
-                popup.classList.remove("hidden");
-                fab.setAttribute("aria-expanded", "true");
-                var popupInst = instances[0];
-                if (popupInst) {
-                    popupInst.renderAll();
-                    popupInst.focusInput();
+        function openSupportMenu() {
+            if (!supportMenu || !supportToggle) return;
+            supportMenu.classList.remove("hidden");
+            supportToggle.setAttribute("aria-expanded", "true");
+            if (supportChevron) {
+                supportChevron.classList.add("rotate-180");
+            }
+        }
+
+        function closeSupportMenu() {
+            if (!supportMenu || !supportToggle) return;
+            supportMenu.classList.add("hidden");
+            supportToggle.setAttribute("aria-expanded", "false");
+            if (supportChevron) {
+                supportChevron.classList.remove("rotate-180");
+            }
+        }
+
+        function openPopup() {
+            if (!popup || !fab) return;
+            closeSupportMenu();
+            popup.classList.remove("hidden");
+            fab.setAttribute("aria-expanded", "true");
+            var popupInst = instances[0];
+            if (popupInst) {
+                popupInst.renderAll();
+                popupInst.focusInput();
+            }
+        }
+
+        function closePopup() {
+            if (!popup || !fab) return;
+            popup.classList.add("hidden");
+            fab.setAttribute("aria-expanded", "false");
+        }
+
+        if (supportToggle && supportMenu) {
+            supportToggle.addEventListener("click", function () {
+                if (supportMenu.classList.contains("hidden")) {
+                    openSupportMenu();
+                } else {
+                    closeSupportMenu();
+                    closePopup();
                 }
-            }
+            });
+        }
 
-            function closePopup() {
-                popup.classList.add("hidden");
-                fab.setAttribute("aria-expanded", "false");
-            }
-
+        if (fab && popup) {
             fab.addEventListener("click", function () {
                 if (popup.classList.contains("hidden")) {
                     openPopup();
@@ -337,13 +373,29 @@
             if (closeBtn) {
                 closeBtn.addEventListener("click", closePopup);
             }
-
-            document.addEventListener("keydown", function (e) {
-                if (e.key === "Escape" && !popup.classList.contains("hidden")) {
-                    closePopup();
-                    fab.focus();
-                }
-            });
         }
+
+        document.addEventListener("click", function (e) {
+            if (
+                supportMenu &&
+                !supportMenu.classList.contains("hidden") &&
+                supportWrapper &&
+                !supportWrapper.contains(e.target) &&
+                (!popup || popup.classList.contains("hidden"))
+            ) {
+                closeSupportMenu();
+            }
+        });
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                if (popup && !popup.classList.contains("hidden")) {
+                    closePopup();
+                }
+                if (supportMenu && !supportMenu.classList.contains("hidden")) {
+                    closeSupportMenu();
+                }
+            }
+        });
     });
 })();

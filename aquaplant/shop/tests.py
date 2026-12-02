@@ -2708,8 +2708,11 @@ class AquaPlantShopTest(TestCase):
         self.assertNotIn("fa-robot", home_html)
         self.assertNotIn("Hệ Sinh Thái Cây Thủy Sinh Chuẩn Trại", home_html)
         self.assertNotIn("GEMINI_API_KEYS", home_html)
+        self.assertIn('id="aq-support-toggle"', home_html)
+        self.assertIn('id="aq-support-menu"', home_html)
         self.assertIn('id="aq-chatbot-fab"', home_html)
         self.assertIn('id="aq-chatbot-popup"', home_html)
+        self.assertIn('<svg viewBox="0 0 64 64"', home_html)
         self.assertIn("/static/js/chatbot", home_html)
 
         # 3. Trang /chatbot/ trả 200 OK, không lộ cấu hình kỹ thuật và không vi phạm CSP inline
