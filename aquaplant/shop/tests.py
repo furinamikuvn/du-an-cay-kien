@@ -2842,3 +2842,32 @@ class AquaPlantShopTest(TestCase):
 
             # Chỉ trả thẻ sản phẩm thật có trong DB (ID 999999 bị lọc bỏ)
             self.assertEqual([p["id"] for p in ok_json["products"]], [self.product.id])
+
+        # 6. Hỗ trợ GEMINI_API_BASE_URL (proxy US Vercel) truyền vào HttpOptions.base_url
+        dj_cache.clear()
+        captured_http_opts = []
+
+        class FakeProxyClient:
+            def __init__(self, api_key, http_options=None, **kwargs):
+                captured_http_opts.append(http_options)
+                self.interactions = self
+
+            def create(self, **kwargs):
+                payload = {"reply": "OK qua proxy US", "recommended_product_ids": []}
+                return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
+
+        with (
+            override_settings(
+                GEMINI_API_KEY="KEY_PROXY",
+                GEMINI_API_KEYS=["KEY_PROXY"],
+                GEMINI_API_BASE_URL="https://aquaplant-gemini-proxy.vercel.app",
+            ),
+            patch("shop.ai_assistant.genai.Client", side_effect=FakeProxyClient),
+        ):
+            proxy_resp = self.client.post(
+                "/chatbot/api/",
+                data=json.dumps({"message": "Test proxy"}),
+                content_type="application/json",
+            )
+            self.assertEqual(proxy_resp.status_code, 200)
+            self.assertEqual(captured_http_opts[0].base_url, "https://aquaplant-gemini-proxy.vercel.app")

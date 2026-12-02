@@ -147,6 +147,21 @@ def _is_key_rotation_error(exc: Exception, has_multiple_keys: bool = True) -> bo
     return _is_key_level_error(exc)
 
 
+def _build_gemini_client(api_key: str, timeout_seconds: float) -> genai.Client:
+    """Khởi tạo Google GenAI Client với timeout ngắn (tắt retry ẩn) và hỗ trợ GEMINI_API_BASE_URL."""
+    http_kwargs = {
+        "timeout": int(max(5.0, float(timeout_seconds)) * 1000),
+        "retry_options": types.HttpRetryOptions(attempts=1),
+    }
+    base_url = (getattr(settings, "GEMINI_API_BASE_URL", "") or "").strip().rstrip("/")
+    if base_url:
+        http_kwargs["base_url"] = base_url
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(**http_kwargs),
+    )
+
+
 # ------------------------------------------------------------------------------
 # 1. LƯỢC ĐỒ STRUCTURED OUTPUT (PYDANTIC SCHEMAS)
 # ------------------------------------------------------------------------------
@@ -601,13 +616,7 @@ def analyze_desk_with_gemini(image_bytes, catalog_products, catalog_presets, des
 
     for api_key in ordered_keys:
         # Tắt vòng lặp retry ẩn (mặc định 4 lần = >65s treo trình duyệt) để chuyển key/model dự phòng tức thì
-        client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=int(max(5.0, call_timeout) * 1000),
-                retry_options=types.HttpRetryOptions(attempts=1),
-            ),
-        )
+        client = _build_gemini_client(api_key=api_key, timeout_seconds=call_timeout)
         key_failed_rotation = False
         for model_name in models_to_try:
             thinking_level = "minimal" if "lite" in model_name.lower() else configured_thinking
@@ -958,13 +967,7 @@ def render_tank_preview_with_nano_banana(
             }
         )
 
-    client = genai.Client(
-        api_key=settings.GEMINI_API_KEY,
-        http_options=types.HttpOptions(
-            timeout=55000,
-            retry_options=types.HttpRetryOptions(attempts=1),
-        ),
-    )
+    client = _build_gemini_client(api_key=settings.GEMINI_API_KEY, timeout_seconds=55.0)
     interaction = client.interactions.create(
         model=settings.GEMINI_IMAGE_MODEL,
         input=input_parts,
@@ -1289,13 +1292,7 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
     saw_quota_or_auth = False
 
     for key_idx, api_key in enumerate(ordered_keys, start=1):
-        client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(
-                timeout=int(max(5.0, call_timeout) * 1000),
-                retry_options=types.HttpRetryOptions(attempts=1),
-            ),
-        )
+        client = _build_gemini_client(api_key=api_key, timeout_seconds=call_timeout)
         rotate_next_key = False
         for model_name in models_to_try:
             gen_cfg = {

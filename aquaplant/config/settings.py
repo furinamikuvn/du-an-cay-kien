@@ -285,6 +285,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_API_KEYS = _parse_api_key_pool(os.environ.get("GEMINI_API_KEYS", ""), GEMINI_API_KEY)
 if GEMINI_API_KEYS and not GEMINI_API_KEY:
     GEMINI_API_KEY = GEMINI_API_KEYS[0]
+GEMINI_API_BASE_URL = os.environ.get("GEMINI_API_BASE_URL", "").strip().rstrip("/")
 
 GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-4-hydrogen").strip()
 GEMINI_VISION_FALLBACK_MODEL = os.environ.get("GEMINI_VISION_FALLBACK_MODEL", "gemini-3.8-flash").strip()
