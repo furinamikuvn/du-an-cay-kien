@@ -1,0 +1,23 @@
+<nav class="aq-admin-nav" aria-label="Điều hướng nhanh quản trị">
+    <a href="/admin/" class="{% if request.path == '/admin/' %}is-active{% endif %}">
+        <i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Tổng Quan
+    </a>
+    <a href="/admin/dashboard/" class="{% if '/dashboard/' in request.path %}is-active{% endif %}">
+        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Điều Hành Kho &amp; Đơn
+    </a>
+    <a href="/admin/shop/product/" class="{% if '/admin/shop/product/' in request.path %}is-active{% endif %}">
+        <i class="fa-solid fa-seedling" aria-hidden="true"></i> Sản Phẩm Cây
+    </a>
+    <a href="/admin/shop/order/" class="{% if '/admin/shop/order/' in request.path %}is-active{% endif %}">
+        <i class="fa-solid fa-receipt" aria-hidden="true"></i> Đơn Hàng
+    </a>
+    <a href="/admin/shop/inventorylot/" class="{% if '/admin/shop/inventorylot/' in request.path %}is-active{% endif %}">
+        <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Lô Kho Hàng
+    </a>
+    <a href="/admin/shop/coupon/" class="{% if '/admin/shop/coupon/' in request.path %}is-active{% endif %}">
+        <i class="fa-solid fa-tags" aria-hidden="true"></i> Mã Giảm Giá
+    </a>
+    <a href="/" target="_blank" rel="noopener noreferrer" class="aq-nav-store">
+        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Mở Cửa Hàng Khách
+    </a>
+</nav>

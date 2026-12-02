@@ -254,15 +254,50 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
+
 # ------------------------------------------------------------------------------
-# 9. CẤU HÌNH TRỢ LÝ THỊ GIÁC AI (GEMINI MULTIMODAL & AGNES AI / NANO BANANA)
+# 9. CẤU HÌNH TRỢ LÝ THỊ GIÁC AI & CHATBOT GEMINI (POOL XOAY TUA KEY)
 # ------------------------------------------------------------------------------
+def _parse_api_key_pool(*raw_values):
+    pool = []
+    seen = set()
+    for raw in raw_values:
+        if not raw:
+            continue
+        normalized = str(raw).replace(";", ",").replace("\n", ",")
+        for part in normalized.split(","):
+            key = part.strip()
+            if key and key not in seen:
+                seen.add(key)
+                pool.append(key)
+    return pool
+
+
+def _env_clamped_int(name, default, min_val, max_val):
+    try:
+        val = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        val = default
+    return max(min_val, min(max_val, val))
+
+
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEYS = _parse_api_key_pool(os.environ.get("GEMINI_API_KEYS", ""), GEMINI_API_KEY)
+if GEMINI_API_KEYS and not GEMINI_API_KEY:
+    GEMINI_API_KEY = GEMINI_API_KEYS[0]
+
 GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-4-hydrogen").strip()
 GEMINI_VISION_FALLBACK_MODEL = os.environ.get("GEMINI_VISION_FALLBACK_MODEL", "gemini-3.8-flash").strip()
 GEMINI_VISION_THINKING_LEVEL = os.environ.get("GEMINI_VISION_THINKING_LEVEL", "low").strip().lower()
 GEMINI_VISION_TIMEOUT = float(os.environ.get("GEMINI_VISION_TIMEOUT", "14"))
 GEMINI_IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
+
+GEMINI_CHAT_MODEL = os.environ.get("GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite").strip()
+GEMINI_CHAT_FALLBACK_MODEL = os.environ.get("GEMINI_CHAT_FALLBACK_MODEL", "gemini-3.8-flash").strip()
+GEMINI_CHAT_MAX_OUTPUT_TOKENS = _env_clamped_int("GEMINI_CHAT_MAX_OUTPUT_TOKENS", 1024, 128, 2048)
+GEMINI_CHAT_TIMEOUT = _env_clamped_int("GEMINI_CHAT_TIMEOUT", 15, 5, 60)
+GEMINI_KEY_COOLDOWN_SECONDS = _env_clamped_int("GEMINI_KEY_COOLDOWN_SECONDS", 90, 15, 3600)
+AI_CHAT_RATE_LIMIT_PER_10MIN = _env_clamped_int("AI_CHAT_RATE_LIMIT_PER_10MIN", 30, 5, 120)
 
 AGNES_API_KEY = os.environ.get("AGNES_API_KEY", "").strip()
 AGNES_API_BASE_URL = os.environ.get("AGNES_API_BASE_URL", "https://apihub.agnes-ai.com/v1").strip()

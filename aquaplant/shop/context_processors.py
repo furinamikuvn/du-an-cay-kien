@@ -8,6 +8,7 @@
 # ==============================================================================
 
 from django.conf import settings
+from .ai_assistant import get_gemini_api_keys
 from .models import Product, ProductVariant
 from .security import get_user_role, is_staff_or_admin
 
@@ -74,6 +75,7 @@ def cart_count(request):
     is_django_admin = bool(user and getattr(user, "is_authenticated", False) and (user.is_staff or user.is_superuser))
     user_role = get_user_role(user)
 
+    gemini_keys = get_gemini_api_keys()
     return {
         "cart_count": total_qty,
         "is_admin_or_staff": is_admin_or_staff,
@@ -82,7 +84,8 @@ def cart_count(request):
         "shop_zalo_url": getattr(settings, "SHOP_ZALO_URL", ""),
         "shop_hotline": getattr(settings, "SHOP_HOTLINE", "1900-3667"),
         "shop_hotline_tel": getattr(settings, "SHOP_HOTLINE_TEL", "19003667"),
-        "vietqr_enabled": bool(
-            getattr(settings, "VIETQR_BANK_ID", "") and getattr(settings, "VIETQR_ACCOUNT_NO", "")
-        ),
+        "vietqr_enabled": bool(getattr(settings, "VIETQR_BANK_ID", "") and getattr(settings, "VIETQR_ACCOUNT_NO", "")),
+        "chatbot_configured": bool(gemini_keys),
+        "chatbot_key_count": len(gemini_keys),
+        "chatbot_max_tokens": getattr(settings, "GEMINI_CHAT_MAX_OUTPUT_TOKENS", 512),
     }

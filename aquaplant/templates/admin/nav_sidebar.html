@@ -1,0 +1,171 @@
+{% load i18n %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+    <input type="search" id="nav-filter"
+           placeholder="Tìm nhanh danh mục quản trị..."
+           aria-label="Lọc danh mục quản trị">
+
+    <div class="aq-sb-group">
+        <div class="aq-sb-title">
+            <i class="fa-solid fa-compass" aria-hidden="true"></i> Tổng Quan &amp; Vận Hành
+        </div>
+        <ul class="aq-sb-list">
+            <li class="aq-sb-row">
+                <a href="/admin/" class="aq-sb-item {% if request.path == '/admin/' %}is-active{% endif %}">
+                    <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+                    <span>Tổng quan hệ thống</span>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/dashboard/" class="aq-sb-item {% if '/dashboard/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                    <span>Điều hành Kho &amp; Đơn</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="aq-sb-group">
+        <div class="aq-sb-title">
+            <i class="fa-solid fa-seedling" aria-hidden="true"></i> Sản Phẩm &amp; Kho Hàng
+        </div>
+        <ul class="aq-sb-list">
+            <li class="aq-sb-row">
+                <a href="/admin/shop/product/" class="aq-sb-item {% if '/admin/shop/product/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-leaf" aria-hidden="true"></i>
+                    <span>Sản phẩm cây cảnh</span>
+                </a>
+                <a href="/admin/shop/product/add/" class="aq-sb-add" title="Thêm sản phẩm mới" aria-label="Thêm sản phẩm mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/category/" class="aq-sb-item {% if '/admin/shop/category/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-folder-tree" aria-hidden="true"></i>
+                    <span>Danh mục sản phẩm</span>
+                </a>
+                <a href="/admin/shop/category/add/" class="aq-sb-add" title="Thêm danh mục mới" aria-label="Thêm danh mục mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/inventorylot/" class="aq-sb-item {% if '/admin/shop/inventorylot/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>
+                    <span>Lô kho hàng</span>
+                </a>
+                <a href="/admin/shop/inventorylot/add/" class="aq-sb-add" title="Nhập lô kho mới" aria-label="Nhập lô kho mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/productvariant/" class="aq-sb-item {% if '/admin/shop/productvariant/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                    <span>Biến thể quy cách</span>
+                </a>
+                <a href="/admin/shop/productvariant/add/" class="aq-sb-add" title="Thêm biến thể mới" aria-label="Thêm biến thể mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/productimage/" class="aq-sb-item {% if '/admin/shop/productimage/' in request.path %}is-active{% endif %}">
+                    <i class="fa-regular fa-images" aria-hidden="true"></i>
+                    <span>Album ảnh cây cảnh</span>
+                </a>
+                <a href="/admin/shop/productimage/add/" class="aq-sb-add" title="Thêm ảnh chi tiết" aria-label="Thêm ảnh chi tiết">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/layoutpreset/" class="aq-sb-item {% if '/admin/shop/layoutpreset/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-water" aria-hidden="true"></i>
+                    <span>Combo bố cục hồ mẫu</span>
+                </a>
+                <a href="/admin/shop/layoutpreset/add/" class="aq-sb-add" title="Thêm bố cục hồ mẫu" aria-label="Thêm bố cục hồ mẫu">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="aq-sb-group">
+        <div class="aq-sb-title">
+            <i class="fa-solid fa-receipt" aria-hidden="true"></i> Đơn Hàng &amp; Ưu Đãi
+        </div>
+        <ul class="aq-sb-list">
+            <li class="aq-sb-row">
+                <a href="/admin/shop/order/" class="aq-sb-item {% if '/admin/shop/order/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-cart-flatbed" aria-hidden="true"></i>
+                    <span>Đơn đặt hàng</span>
+                </a>
+                <a href="/admin/shop/order/add/" class="aq-sb-add" title="Tạo đơn hàng mới" aria-label="Tạo đơn hàng mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/coupon/" class="aq-sb-item {% if '/admin/shop/coupon/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-tags" aria-hidden="true"></i>
+                    <span>Mã giảm giá</span>
+                </a>
+                <a href="/admin/shop/coupon/add/" class="aq-sb-add" title="Tạo mã giảm giá mới" aria-label="Tạo mã giảm giá mới">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/productreview/" class="aq-sb-item {% if '/admin/shop/productreview/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i>
+                    <span>Đánh giá sản phẩm</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="aq-sb-group">
+        <div class="aq-sb-title">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Nội Dung &amp; Hệ Thống
+        </div>
+        <ul class="aq-sb-list">
+            <li class="aq-sb-row">
+                <a href="/admin/shop/article/" class="aq-sb-item {% if '/admin/shop/article/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                    <span>Cẩm nang thủy sinh</span>
+                </a>
+                <a href="/admin/shop/article/add/" class="aq-sb-add" title="Viết bài cẩm nang" aria-label="Viết bài cẩm nang">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/faq/" class="aq-sb-item {% if '/admin/shop/faq/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+                    <span>Câu hỏi thường gặp</span>
+                </a>
+                <a href="/admin/shop/faq/add/" class="aq-sb-add" title="Thêm câu hỏi FAQ" aria-label="Thêm câu hỏi FAQ">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/userprofile/" class="aq-sb-item {% if '/admin/shop/userprofile/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+                    <span>Hồ sơ người dùng</span>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/auth/user/" class="aq-sb-item {% if '/admin/auth/user/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-users-gear" aria-hidden="true"></i>
+                    <span>Tài khoản hệ thống</span>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/auth/group/" class="aq-sb-item {% if '/admin/auth/group/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+                    <span>Nhóm phân quyền</span>
+                </a>
+            </li>
+            <li class="aq-sb-row">
+                <a href="/admin/shop/aiusagelog/" class="aq-sb-item {% if '/admin/shop/aiusagelog/' in request.path %}is-active{% endif %}">
+                    <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                    <span>Nhật ký &amp; Hạn mức AI</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</nav>

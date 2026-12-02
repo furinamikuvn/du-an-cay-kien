@@ -9,7 +9,7 @@
     <!-- Inline SVG Favicon (Tránh lỗi 404 /favicon.ico) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233D6B4E'/%3E%3Cpath d='M32 14c-8 8-12 16-12 24a12 12 0 0024 0c0-8-4-16-12-24z' fill='%23ffffff'/%3E%3C/svg%3E">
     <!-- Compiled Tailwind CSS -->
-    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=20261202d">
     <!-- Font Awesome Icons (Verified SRI Hash) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     <!-- Google Fonts: Plus Jakarta Sans -->
@@ -17,34 +17,56 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="{% static 'js/app.js' %}" defer></script>
+    <script src="{% static 'js/chatbot.js' %}?v=20261202d" defer></script>
 </head>
-<body class="bg-[#F8FAFC] text-slate-800 font-sans flex flex-col min-h-screen">
+<body class="bg-[#F8FAFC] text-slate-800 font-sans flex flex-col min-h-screen overflow-x-hidden">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#2F5C3E] focus:text-white focus:text-xs focus:font-bold focus:outline-none focus:ring-2 focus:ring-white">
         Chuyển đến nội dung chính
     </a>
 
-    <!-- 0. THANH THÔNG BÁO TRÊN CÙNG -->
-    <div class="bg-[#F5F8F5] text-slate-600 text-[11px] py-1.5 px-4 border-b border-[#E3EDE5]">
-        <div class="max-w-6xl mx-auto flex justify-between items-center text-[10px] sm:text-[11px]">
-            <div class="flex items-center gap-1.5 truncate">
-                <span class="inline-flex items-center gap-1 font-bold text-[#2F5C3E] uppercase tracking-wide flex-shrink-0">
-                    <i class="fa-solid fa-seedling text-[#3D6B4E]" aria-hidden="true"></i> AquaPlant:
+    <!-- 0. THANH THÔNG BÁO & TIỆN ÍCH TRÊN CÙNG -->
+    <div class="bg-[#2F5C3E] text-white text-xs py-2.5 px-3 sm:px-5 lg:px-8 border-b border-[#23442E]">
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-3 overflow-hidden">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span class="inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 font-extrabold uppercase tracking-wider flex-shrink-0">
+                    <i class="fa-solid fa-seedling" aria-hidden="true"></i> AquaPlant
                 </span>
-                <span class="hidden sm:inline truncate">Cây thủy sinh thuần dưỡng lá nước · Mã giảm 10%: <strong class="text-[#2F5C3E]">AQUA2026</strong> · Bảo hiểm sống sót 100%</span>
-                <span class="sm:hidden">Cây thuần nước · Đổi trả 24H</span>
+                <span class="hidden sm:inline truncate text-white/95">100% Cây thuần lá nước sạch ốc hại</span>
+                <div class="hidden xl:flex items-center gap-2.5 text-white/90 border-l border-white/25 pl-3">
+                    <a href="{% url 'home' %}?category=cay-tien-canh" class="hover:text-white hover:underline whitespace-nowrap">Tiền cảnh</a>
+                    <span aria-hidden="true">&middot;</span>
+                    <a href="{% url 'home' %}?category=cay-trung-canh" class="hover:text-white hover:underline whitespace-nowrap">Trung cảnh</a>
+                    <span aria-hidden="true">&middot;</span>
+                    <a href="{% url 'home' %}?category=cay-hau-canh" class="hover:text-white hover:underline whitespace-nowrap">Hậu cảnh</a>
+                    <span aria-hidden="true">&middot;</span>
+                    <a href="{% url 'home' %}?category=reu-duong-xi" class="hover:text-white hover:underline whitespace-nowrap">Rêu &amp; Dương xỉ</a>
+                </div>
             </div>
-            <div class="flex items-center gap-3 text-slate-600 flex-shrink-0 ml-2">
-                <a href="tel:{{ shop_hotline_tel }}" class="hover:text-[#2F5C3E] transition font-semibold">
-                    <i class="fa-solid fa-phone text-[#3D6B4E]" aria-hidden="true"></i> {{ shop_hotline }}
+            <div class="flex items-center gap-2 sm:gap-3.5 flex-shrink-0">
+                <a href="tel:{{ shop_hotline_tel }}" class="inline-flex items-center gap-1.5 bg-white text-[#2F5C3E] font-extrabold px-2.5 py-0.5 rounded-full hover:bg-[#EEF5F0] transition whitespace-nowrap">
+                    <i class="fa-solid fa-phone-volume" aria-hidden="true"></i>
+                    <span>Gọi mua: {{ shop_hotline }}</span>
+                </a>
+                <a href="{% url 'policy_detail' 'chinh-sach-bao-hiem-dap-nat-1-doi-1' %}" class="hidden md:inline-flex items-center gap-1 text-white/95 hover:text-white hover:underline whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Bảo hiểm sống 100%
+                </a>
+                <a href="{% url 'policy_detail' 'quy-dinh-giao-nhan-cod-toan-quoc' %}" class="hidden lg:inline-flex items-center gap-1 text-white/95 hover:text-white hover:underline whitespace-nowrap">
+                    <i class="fa-solid fa-truck" aria-hidden="true"></i> Giao COD toàn quốc
+                </a>
+                <a href="{% url 'cart' %}" class="hidden sm:inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 font-bold text-white hover:bg-white/25 transition whitespace-nowrap">
+                    <i class="fa-solid fa-tag" aria-hidden="true"></i> Mã giảm 10%: AQUA2026
+                </a>
+                <a href="{% url 'chatbot' %}" class="hidden md:inline-flex items-center gap-1 text-white/95 hover:text-white hover:underline whitespace-nowrap">
+                    Hỗ trợ
                 </a>
             </div>
         </div>
     </div>
 
     <!-- 1. THANH ĐIỀU HƯỚNG TRÊN CÙNG (HEADER / NAVBAR) -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between min-h-[56px] sm:h-16 py-1 sm:py-0 gap-1.5 sm:gap-4">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8">
+            <div class="flex items-center justify-between min-h-[56px] sm:h-16 py-1 sm:py-0 gap-2 sm:gap-4">
 
                 <!-- Logo & Tên Cửa Hàng -->
                 <a href="{% url 'home' %}" class="min-h-[44px] flex items-center gap-1.5 sm:gap-2 flex-shrink-0 group">
@@ -52,7 +74,7 @@
                         <i class="fa-solid fa-seedling text-xs sm:text-sm" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <span class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 block leading-tight">
+                        <span class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 block leading-tight">
                             Aqua<span class="text-[#3D6B4E]">Plant</span>
                         </span>
                         <span class="text-[9px] sm:text-[10px] font-semibold text-slate-600 uppercase tracking-wider hidden sm:block">Cửa Hàng Cây Cảnh & Thủy Sinh</span>
@@ -60,34 +82,39 @@
                 </a>
 
                 <!-- Thanh Tìm Kiếm Cây Cảnh (Desktop) -->
-                <form action="{% url 'home' %}" method="GET" class="hidden md:flex flex-grow max-w-md mx-4" role="search">
+                <form action="{% url 'home' %}" method="GET" class="hidden lg:flex flex-grow max-w-xl mx-3" role="search">
                     <div class="relative w-full">
                         <label for="header-search-desktop" class="sr-only">Tìm kiếm cây thủy sinh</label>
                         <input id="header-search-desktop" type="text" name="q" value="{{ request.GET.q|default:'' }}"
-                               placeholder="Tìm tên cây cảnh, trân châu, ráy nana..."
+                               placeholder="Tìm tên cây cảnh, trân châu, ráy nana, rêu thủy sinh..."
                                class="w-full min-h-[42px] pl-9 pr-16 py-2.5 text-xs bg-slate-50 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E] focus:bg-white transition">
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-500 text-xs" aria-hidden="true"></i>
-                        <button type="submit" class="absolute right-0 top-0 bottom-0 min-h-[42px] bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-xs font-bold px-4 transition">
+                        <button type="submit" class="absolute right-0 top-0 bottom-0 min-h-[42px] bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-xs font-bold px-5 transition cursor-pointer">
                             Tìm
                         </button>
                     </div>
                 </form>
 
-                <!-- Menu Phải: Tra Cứu, Giỏ Hàng & Dropdown Tài Khoản -->
+                <!-- Menu Phải: Trợ Lý AI, Tra Cứu, Giỏ Hàng & Tài Khoản Khách Hàng -->
                 <div class="flex items-center gap-1 sm:gap-2.5 text-xs font-medium flex-shrink-0">
-                    <a href="{% url 'order_tracking' %}" class="min-h-[44px] min-w-[40px] sm:min-w-[44px] inline-flex items-center justify-center gap-1 text-slate-700 hover:text-[#2F5C3E] px-2 sm:px-2.5 transition text-xs" title="Tra cứu đơn hàng" aria-label="Tra cứu đơn hàng">
+                    <a href="{% url 'plant_assistant' %}" class="hidden xl:inline-flex min-h-[44px] items-center justify-center gap-1.5 text-[#2F5C3E] bg-[#F5F8F5] hover:bg-[#EEF5F0] border border-[#DCECE0] px-2.5 transition text-xs font-bold" title="Trợ lý chọn cây AI">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[#3D6B4E]" aria-hidden="true"></i>
+                        <span>Trợ lý AI</span>
+                    </a>
+
+                    <a href="{% url 'order_tracking' %}" class="min-h-[44px] min-w-[34px] sm:min-w-[44px] inline-flex items-center justify-center gap-1 text-slate-700 hover:text-[#2F5C3E] px-1 sm:px-2.5 transition text-xs font-semibold" title="Tra cứu đơn hàng" aria-label="Tra cứu đơn hàng">
                         <i class="fa-solid fa-truck-fast text-[#3D6B4E]" aria-hidden="true"></i>
                         <span class="hidden md:inline">Tra cứu đơn</span>
                     </a>
 
-                    <a href="{% url 'cart' %}" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 bg-[#EEF5F0] hover:bg-[#E3EDE5] text-[#2F5C3E] border border-[#C5DEC9] px-2 sm:px-3 transition font-bold text-xs" aria-label="Giỏ hàng ({{ cart_count }})">
+                    <a href="{% url 'cart' %}" class="min-h-[44px] min-w-[40px] sm:min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 bg-[#EEF5F0] hover:bg-[#E3EDE5] text-[#2F5C3E] border border-[#C5DEC9] px-1.5 sm:px-3 transition font-bold text-xs" aria-label="Giỏ hàng ({{ cart_count }})">
                         <i class="fa-solid fa-cart-shopping text-[#3D6B4E]" aria-hidden="true"></i>
                         <span class="hidden sm:inline">Giỏ hàng</span>
                         <span class="bg-[#3D6B4E] text-white text-[10px] px-1.5 py-0.5 rounded-full font-mono leading-none">{{ cart_count }}</span>
                     </a>
 
-                    {% if user.is_authenticated %}
-                    <!-- Dropdown Tài Khoản (Mọi mục quản trị gộp gọn bên trong khi nhấp vào) -->
+                    {% if user.is_authenticated and not is_admin_or_staff %}
+                    <!-- Dropdown Tài Khoản Khách Hàng (Tách biệt 100% khỏi cổng Quản trị viên) -->
                     <div class="relative" id="account-dropdown-wrapper">
                         <button id="account-dropdown-btn"
                                 type="button"
@@ -103,20 +130,13 @@
                              class="hidden absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 shadow-lg z-50 text-left">
                             <!-- Thông tin tóm tắt tài khoản -->
                             <div class="px-3.5 py-2.5 bg-[#EEF5F0] border-b border-[#C5DEC9]">
-                                <div class="flex items-center justify-between gap-2">
-                                    <p class="text-xs font-bold text-[#2F5C3E] truncate">{{ user.get_full_name|default:user.username }}</p>
-                                    {% if is_django_admin %}
-                                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase bg-amber-100 text-amber-900 border border-amber-300 flex-shrink-0">Admin</span>
-                                    {% elif is_admin_or_staff %}
-                                    <span class="px-1.5 py-0.5 text-[9px] font-extrabold uppercase bg-white text-[#2F5C3E] border border-[#C5DEC9] flex-shrink-0">Staff</span>
-                                    {% endif %}
-                                </div>
+                                <p class="text-xs font-bold text-[#2F5C3E] truncate">{{ user.get_full_name|default:user.username }}</p>
                                 {% if user.email %}
                                 <p class="text-[10px] text-slate-600 truncate mt-0.5">{{ user.email }}</p>
                                 {% endif %}
                             </div>
 
-                            <!-- Các mục chung của tài khoản thường -->
+                            <!-- Các mục của tài khoản khách hàng -->
                             <div class="py-1">
                                 <a href="{% url 'profile' %}" class="min-h-[44px] flex items-center px-3.5 py-2 text-xs text-slate-700 hover:bg-[#F5F8F5] hover:text-[#2F5C3E] transition">
                                     Hồ sơ cá nhân
@@ -132,23 +152,6 @@
                                 </a>
                             </div>
 
-                            <!-- Khu vực riêng cho Admin / Staff -->
-                            {% if is_admin_or_staff %}
-                            <div class="border-t border-slate-200 py-1 bg-slate-50/70">
-                                <div class="px-3.5 pt-1 pb-0.5 text-[9px] font-extrabold uppercase tracking-wider text-slate-600">
-                                    Quản trị hệ thống
-                                </div>
-                                <a href="{% url 'staff_dashboard' %}" class="min-h-[44px] flex items-center px-3.5 py-2 text-xs font-semibold text-[#2F5C3E] hover:bg-[#EEF5F0] transition">
-                                    Quản Trị Kho & Đơn
-                                </a>
-                                {% if is_django_admin %}
-                                <a href="/admin/" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex items-center px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50 transition">
-                                    Quản Lý Admin
-                                </a>
-                                {% endif %}
-                            </div>
-                            {% endif %}
-
                             <!-- Nút Đăng xuất bằng POST chống CSRF -->
                             <form method="POST" action="{% url 'logout' %}" class="border-t border-slate-200">
                                 {% csrf_token %}
@@ -159,18 +162,18 @@
                         </div>
                     </div>
                     {% else %}
-                    <a href="{% url 'login' %}" class="min-h-[44px] inline-flex items-center justify-center text-slate-700 hover:text-[#2F5C3E] font-semibold text-[11px] sm:text-xs px-1.5 sm:px-2.5 whitespace-nowrap">
+                    <a href="{% url 'login' %}" class="min-h-[44px] inline-flex items-center justify-center text-slate-700 hover:text-[#2F5C3E] font-semibold text-[11px] sm:text-xs px-1 sm:px-2.5 whitespace-nowrap">
                         Đăng nhập
                     </a>
-                    <a href="{% url 'register' %}" class="min-h-[44px] inline-flex items-center justify-center bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white px-2 sm:px-3 font-bold transition text-[11px] sm:text-xs whitespace-nowrap">
+                    <a href="{% url 'register' %}" class="min-h-[44px] inline-flex items-center justify-center bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white px-2 sm:px-3.5 font-bold transition text-[11px] sm:text-xs whitespace-nowrap">
                         Đăng ký
                     </a>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- Thanh Tìm Kiếm Cây Cảnh Trên Mobile -->
-            <div class="md:hidden pb-2.5 pt-1">
+            <!-- Thanh Tìm Kiếm Cây Cảnh Trên Mobile & Cửa Sổ Hẹp -->
+            <div class="lg:hidden pb-2.5 pt-1">
                 <form action="{% url 'home' %}" method="GET" class="relative w-full" role="search">
                     <label for="header-search-mobile" class="sr-only">Tìm kiếm cây thủy sinh trên điện thoại</label>
                     <input id="header-search-mobile" type="text" name="q" value="{{ request.GET.q|default:'' }}"
@@ -184,33 +187,38 @@
             </div>
         </div>
 
-        <!-- Thanh Điều Hướng Tính Năng Thủy Sinh (Secondary Navigation) -->
-        <div class="bg-slate-50 border-t border-slate-200 relative">
-            <div class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 relative">
-                <div id="subnav-scroller" class="flex items-center justify-between overflow-x-auto no-scrollbar pr-8 md:pr-0">
-                    <nav aria-label="Điều hướng chính" class="flex items-center text-xs font-semibold whitespace-nowrap">
-                        <a href="{% url 'home' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'home' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
+        <!-- Thanh Điều Hướng Tính Năng Thủy Sinh (Secondary Navigation - Tô Đậm Mục Đang Chọn) -->
+        <div class="bg-[#F5F8F5] border-t border-slate-200 relative">
+            <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 relative flex items-center justify-between">
+                <div id="subnav-scroller" class="flex-1 flex items-center justify-between overflow-x-auto no-scrollbar pr-8 lg:pr-0">
+                    <nav aria-label="Điều hướng chính" class="flex items-center gap-1 text-[13px] sm:text-sm whitespace-nowrap">
+                        <a href="{% url 'home' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'product_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Cửa Hàng
                         </a>
-                        <a href="{% url 'plant_assistant' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'plant_assistant' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
+                        <a href="{% url 'plant_assistant' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_assistant' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Trợ Lý Chọn Cây
                         </a>
-                        <a href="{% url 'plant_quantity' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'plant_quantity' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
+                        <a href="{% url 'plant_quantity' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_quantity' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Tính Số Lượng Cây
                         </a>
-                        <a href="{% url 'layout_presets' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'layout_presets' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
+                        <a href="{% url 'layout_presets' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'layout_presets' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Combo Bố Cục Mẫu
                         </a>
-                        <a href="{% url 'article_list' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'article_list' or request.resolver_match.url_name == 'article_detail' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
+                        <a href="{% url 'article_list' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'article_list' or request.resolver_match.url_name == 'article_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Cẩm Nang Thủy Sinh
                         </a>
-                        <a href="{% url 'faq' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-2 {% if request.resolver_match.url_name == 'faq' %}text-[#2F5C3E] font-bold bg-white border-[#3D6B4E]{% else %}text-slate-600 hover:text-[#2F5C3E] hover:bg-white border-transparent{% endif %}">
-                            Hỏi Đáp FAQ
+                        <a href="{% url 'chatbot' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'chatbot' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                            Chatbot Tư Vấn
                         </a>
                     </nav>
+                    <div class="hidden xl:flex items-center gap-2 text-[11px] font-bold text-[#2F5C3E] pl-4 flex-shrink-0">
+                        <span class="px-2.5 py-1 bg-[#EEF5F0] border border-[#C5DEC9]">
+                            <i class="fa-solid fa-gift text-[#3D6B4E] mr-1" aria-hidden="true"></i> Nhập FREESHIP đơn từ 200K
+                        </span>
+                    </div>
                 </div>
                 <button type="button" id="subnav-scroll-hint" aria-label="Cuộn xem thêm danh mục"
-                        class="hidden md:hidden absolute right-0 top-0 bottom-0 min-w-[40px] min-h-[44px] pl-3 pr-2 items-center justify-end bg-gradient-to-l from-slate-50 via-slate-50/95 to-transparent text-[#2F5C3E] cursor-pointer">
+                        class="hidden lg:hidden absolute right-0 top-0 bottom-0 min-w-[40px] min-h-[44px] pl-3 pr-2 items-center justify-end bg-gradient-to-l from-[#F5F8F5] via-[#F5F8F5]/95 to-transparent text-[#2F5C3E] cursor-pointer">
                     <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i>
                 </button>
             </div>
@@ -218,7 +226,7 @@
     </header>
 
     <!-- 2. THÔNG BÁO FLASH (MESSAGES) -->
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full mt-4">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 w-full mt-4">
         {% if messages %}
             {% for message in messages %}
             <div data-alert-item class="mb-3 p-3 text-xs font-semibold flex items-center justify-between {% if message.tags == 'error' %}bg-rose-50 border border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border border-amber-200 text-amber-800{% else %}bg-[#EEF5F0] border border-[#C5DEC9] text-[#2F5C3E]{% endif %}">
@@ -233,13 +241,13 @@
     </div>
 
     <!-- 3. NỘI DUNG CHÍNH (MAIN CONTENT) -->
-    <main id="main-content" tabindex="-1" class="flex-grow min-w-0 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-6 focus:outline-none">
+    <main id="main-content" tabindex="-1" class="flex-grow min-w-0 max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 w-full py-5 focus:outline-none">
         {% block content %}{% endblock %}
     </main>
 
     <!-- 4. CHÂN TRANG (FOOTER) -->
     <footer class="bg-white border-t border-slate-200 text-slate-600 text-xs mt-12 py-8">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
                 <h2 class="font-bold text-slate-800 text-sm mb-2 flex items-center gap-2">
                     <i class="fa-solid fa-leaf text-[#3D6B4E]" aria-hidden="true"></i> AquaPlant Shop
@@ -277,30 +285,187 @@
                 <p class="mt-1 text-[11px]"><i class="fa-solid fa-location-dot text-[#3D6B4E] mr-1" aria-hidden="true"></i> Địa chỉ: 227 Nguyễn Văn Cừ, Quận 5, TP.HCM</p>
             </div>
         </div>
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 pt-4 pb-16 sm:pb-0 border-t border-slate-100 text-center text-slate-600 text-[11px] space-y-1">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 mt-6 pt-4 pb-16 sm:pb-0 border-t border-slate-100 text-center text-slate-600 text-[11px] space-y-1">
             <p>&copy; 2026 AquaPlant &middot; Hệ Thống Website Thương Mại Điện Tử Cây Thủy Sinh &middot; ĐHQG-HCM</p>
             <p class="text-[10px] text-slate-500">Website phục vụ mục đích học tập &amp; đồ án môn học, không kinh doanh thương mại.</p>
         </div>
     </footer>
 
-    <!-- Nút Nổi Liên Hệ Nhanh (Zalo & Hotline) -->
-    <div class="fixed bottom-4 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-center gap-2.5" aria-label="Liên hệ tư vấn nhanh">
-        {% if shop_zalo_url %}
-        <a href="{{ shop_zalo_url }}"
-           target="_blank"
-           rel="noopener noreferrer"
-           title="Nhắn Zalo tư vấn AquaPlant"
-           aria-label="Nhắn Zalo tư vấn AquaPlant"
-           class="w-12 h-12 rounded-full bg-[#0068FF] hover:bg-[#0054CC] text-white shadow-lg border-2 border-white flex items-center justify-center text-xs font-black tracking-tight leading-none transition">
-            Zalo
-        </a>
-        {% endif %}
-        <a href="tel:{{ shop_hotline_tel }}"
-           title="Gọi hotline {{ shop_hotline }}"
-           aria-label="Gọi hotline {{ shop_hotline }}"
-           class="w-12 h-12 rounded-full bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white shadow-lg border-2 border-white flex items-center justify-center text-base transition">
-            <i class="fa-solid fa-phone" aria-hidden="true"></i>
-        </a>
+    {% if request.resolver_match.url_name != 'chatbot' %}
+    <!-- Khung Popup Chatbot AI Nổi (Gọn góc phải kiểu Support Widget) -->
+    <section id="aq-chatbot-popup"
+             data-chatbot-root="popup"
+             aria-label="AquaPlant Support"
+             class="hidden fixed bottom-20 right-5 z-50 w-[376px] max-w-[calc(100vw-24px)] h-[510px] max-h-[calc(100vh-110px)] bg-white border border-slate-200 shadow-2xl rounded-2xl flex flex-col overflow-hidden">
+        <div class="bg-[#2F5C3E] text-white px-3.5 py-3 flex items-center justify-between gap-2 flex-shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-white text-[#2F5C3E] flex items-center justify-center text-[11px] font-black tracking-tight flex-shrink-0 shadow-sm">
+                    AP
+                </div>
+                <div class="min-w-0">
+                    <h2 class="text-xs font-extrabold tracking-tight truncate">AquaPlant Support</h2>
+                    <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-white/90">
+                        {% if chatbot_configured %}
+                        <span class="inline-flex items-center gap-1 bg-white/15 px-1.5 py-0.5 rounded-full font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Trực tuyến
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 bg-white/15 px-1.5 py-0.5 rounded-full font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span> Tạm ngưng
+                        </span>
+                        {% endif %}
+                        {% if shop_zalo_url %}
+                        <span aria-hidden="true">&middot;</span>
+                        <a href="{{ shop_zalo_url }}" target="_blank" rel="noopener noreferrer" class="hover:underline truncate">Liên hệ Zalo</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+                <button type="button"
+                        data-chatbot-clear
+                        title="Làm mới hội thoại"
+                        aria-label="Làm mới hội thoại"
+                        class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-[11px] text-white transition cursor-pointer">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                </button>
+                <a href="{% url 'chatbot' %}"
+                   title="Mở trang Chatbot đầy đủ"
+                   aria-label="Mở trang Chatbot đầy đủ"
+                   class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-[11px] text-white transition">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
+                </a>
+                <button type="button"
+                        id="aq-chatbot-close"
+                        title="Đóng hộp chat"
+                        aria-label="Đóng hộp chat"
+                        class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold text-white transition cursor-pointer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+
+        <div data-chatbot-messages class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#F8FAFC] text-xs">
+            {% if chatbot_configured %}
+            <div data-chatbot-welcome class="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-sm">
+                <p class="font-bold text-slate-800">Xin chào! Mình là trợ lý tư vấn AquaPlant.</p>
+                <p class="text-[11px] text-slate-600 leading-relaxed">
+                    Mình tra cứu trực tiếp kho cây, giá bán, tồn kho, combo hồ mẫu và chính sách giao hàng để tư vấn cho bạn.
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" data-chatbot-chip="Hồ 40cm không CO2 nên trồng cây gì?" class="px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] rounded-full text-[11px] font-semibold transition cursor-pointer">
+                        Hồ 40cm không CO2?
+                    </button>
+                    <button type="button" data-chatbot-chip="Cửa hàng có cây tiền cảnh nào giá rẻ?" class="px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] rounded-full text-[11px] font-semibold transition cursor-pointer">
+                        Cây tiền cảnh giá rẻ?
+                    </button>
+                    <button type="button" data-chatbot-chip="Chính sách bảo hiểm cây và phí ship ra sao?" class="px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] rounded-full text-[11px] font-semibold transition cursor-pointer">
+                        Bảo hiểm &amp; ship?
+                    </button>
+                </div>
+            </div>
+            {% else %}
+            <div data-chatbot-welcome class="flex flex-col items-center justify-center text-center py-10 px-4 space-y-3">
+                <div class="w-12 h-12 rounded-full bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] flex items-center justify-center text-sm font-black">
+                    AP
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-extrabold text-slate-900">Chatbot tạm thời chưa hoạt động</p>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                        Bạn vui lòng liên hệ trực tiếp qua Zalo hoặc gọi Hotline {{ shop_hotline }} để được tư vấn nhanh nhất.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {% if shop_zalo_url %}
+                    <a href="{{ shop_zalo_url }}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg bg-[#0068FF] hover:bg-[#0054CC] text-white text-[11px] font-bold transition">
+                        Nhắn Zalo ngay
+                    </a>
+                    {% endif %}
+                    <a href="tel:{{ shop_hotline_tel }}" class="px-3.5 py-2 rounded-lg bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-[11px] font-bold transition">
+                        Gọi {{ shop_hotline }}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <form data-chatbot-form
+              data-api-url="{% url 'chatbot_api' %}"
+              data-max-tokens="{{ chatbot_max_tokens }}"
+              class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2 flex-shrink-0">
+            {% csrf_token %}
+            <label for="aq-chatbot-popup-input" class="sr-only">Nhập câu hỏi tư vấn thủy sinh</label>
+            <input id="aq-chatbot-popup-input"
+                   data-chatbot-input
+                   type="text"
+                   maxlength="600"
+                   autocomplete="off"
+                   placeholder="Hỏi về cây thủy sinh, giá, CO2..."
+                   class="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-none focus:outline-none focus:ring-2 focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E] focus:bg-white">
+            <button type="submit"
+                    data-chatbot-submit
+                    aria-label="Gửi câu hỏi"
+                    class="h-[38px] px-3.5 rounded-none bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white flex items-center justify-center flex-shrink-0 transition cursor-pointer disabled:opacity-50">
+                <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
+            </button>
+        </form>
+    </section>
+    {% endif %}
+
+    <!-- Cụm Nút Hỗ Trợ Thu Gọn Góc Phải (Bấm mở 3 nút: Chatbot, Zalo & Hotline) -->
+    <div id="aq-support-wrapper" class="fixed bottom-5 right-0 z-40 flex flex-col items-end gap-2.5" aria-label="Liên hệ tư vấn nhanh">
+        <div id="aq-support-menu" class="hidden flex flex-col items-center gap-2.5 pr-3 sm:pr-4">
+            {% if request.resolver_match.url_name != 'chatbot' %}
+            <button type="button"
+                    id="aq-chatbot-fab"
+                    aria-expanded="false"
+                    aria-controls="aq-chatbot-popup"
+                    title="Mở Chatbot tư vấn AquaPlant"
+                    aria-label="Mở Chatbot tư vấn AquaPlant"
+                    class="relative w-12 h-12 rounded-full bg-[#2F5C3E] hover:bg-[#172C1E] text-white shadow-lg border-2 border-white flex items-center justify-center transition cursor-pointer">
+                <svg viewBox="0 0 64 64" class="w-7 h-7" fill="none" aria-hidden="true">
+                    <circle cx="32" cy="11" r="3.5" fill="currentColor"></circle>
+                    <path d="M32 14.5V21" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"></path>
+                    <path d="M16 33C16 23.6 23.2 17 32 17C40.8 17 48 23.6 48 33" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"></path>
+                    <rect x="11" y="29" width="7" height="12" rx="3.5" fill="currentColor"></rect>
+                    <rect x="46" y="29" width="7" height="12" rx="3.5" fill="currentColor"></rect>
+                    <path d="M14.5 40C15.5 47 21.5 51 29.5 51.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"></path>
+                    <ellipse cx="32.5" cy="51.5" rx="4.5" ry="3.2" fill="currentColor"></ellipse>
+                    <rect x="19" y="23" width="26" height="20" rx="10" fill="currentColor"></rect>
+                    <circle cx="26.5" cy="32" r="2.2" fill="#2F5C3E"></circle>
+                    <circle cx="37.5" cy="32" r="2.2" fill="#2F5C3E"></circle>
+                    <path d="M28 36.5C29.3 39 34.7 39 36 36.5Z" fill="#2F5C3E"></path>
+                </svg>
+                <span class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full {% if chatbot_configured %}bg-emerald-400{% else %}bg-amber-400{% endif %} border-2 border-white"></span>
+            </button>
+            {% endif %}
+            {% if shop_zalo_url %}
+            <a href="{{ shop_zalo_url }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               title="Nhắn Zalo tư vấn AquaPlant"
+               aria-label="Nhắn Zalo tư vấn AquaPlant"
+               class="w-12 h-12 rounded-full bg-[#0068FF] hover:bg-[#0054CC] text-white shadow-lg border-2 border-white flex items-center justify-center text-xs font-black tracking-tight leading-none transition">
+                Zalo
+            </a>
+            {% endif %}
+            <a href="tel:{{ shop_hotline_tel }}"
+               title="Gọi hotline {{ shop_hotline }}"
+               aria-label="Gọi hotline {{ shop_hotline }}"
+               class="w-12 h-12 rounded-full bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white shadow-lg border-2 border-white flex items-center justify-center text-base transition">
+                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+            </a>
+        </div>
+        <button type="button"
+                id="aq-support-toggle"
+                aria-expanded="false"
+                aria-controls="aq-support-menu"
+                aria-label="Mở menu hỗ trợ nhanh"
+                class="inline-flex items-center gap-1.5 pl-3 pr-3.5 py-2.5 rounded-l-full bg-[#2F5C3E] hover:bg-[#172C1E] text-white shadow-lg border border-r-0 border-white/30 text-xs font-extrabold tracking-tight transition cursor-pointer">
+            <i id="aq-support-chevron" class="fa-solid fa-chevron-left text-[10px] transition-transform duration-200" aria-hidden="true"></i>
+            <i class="fa-regular fa-comment-dots text-xs" aria-hidden="true"></i>
+            <span>Hỗ trợ</span>
+        </button>
     </div>
 </body>
 </html>

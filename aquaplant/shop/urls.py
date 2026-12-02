@@ -21,6 +21,8 @@ urlpatterns = [
     path("cam-nang/", views_extras.article_list_view, name="article_list"),
     path("cam-nang/<slug:slug>/", views_extras.article_detail_view, name="article_detail"),
     path("hoi-dap-faq/", views_extras.faq_view, name="faq"),
+    path("chatbot/", views_extras.chatbot_view, name="chatbot"),
+    path("chatbot/api/", views_extras.chatbot_api_view, name="chatbot_api"),
     path("chinh-sach/<slug:slug>/", views_extras.policy_detail_view, name="policy_detail"),
     # 3. Phân hệ giỏ hàng & mã ưu đãi
     path("cart/", views.cart_view, name="cart"),

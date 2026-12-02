@@ -502,7 +502,7 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(self.client.get("/chinh-sach/chinh-sach-bao-hiem-dap-nat-1-doi-1/").status_code, 200)
 
     def test_12_account_dropdown_rbac_and_staff_dashboard(self):
-        """TC12: Dropdown tài khoản phân tách quyền User thường vs Admin & bảo vệ Staff Dashboard"""
+        """TC12: Tách biệt tuyệt đối web khách hàng khỏi cổng Admin & bảo vệ Staff/Admin Dashboard"""
         normal_user = User.objects.create_user(username="normal_u", password="Password123!")
         UserProfile.objects.create(user=normal_user, role="customer")
 
@@ -515,19 +515,21 @@ class AquaPlantShopTest(TestCase):
         self.assertContains(home_normal, 'id="account-dropdown-menu"')
         self.assertNotContains(home_normal, 'href="/admin/"')
         self.assertNotContains(home_normal, "/staff/dashboard/")
+        self.assertNotContains(home_normal, "/admin/dashboard/")
 
-        # Tài khoản thường vào /staff/dashboard/ phải bị chặn
+        # Tài khoản thường vào /staff/dashboard/ hoặc /admin/dashboard/ phải bị chặn
         dash_denied = self.client.get("/staff/dashboard/")
         self.assertEqual(dash_denied.status_code, 302)
+        self.assertEqual(self.client.get("/admin/dashboard/").status_code, 302)
 
-        # 2. Tài khoản Admin: thấy cả mục Quản Trị Kho & Đơn + Quản Lý Admin trong dropdown
+        # 2. Tài khoản Admin trên storefront khách: tuyệt đối KHÔNG hiện dropdown hay liên kết Admin
         self.client.force_login(admin_user)
         home_admin = self.client.get("/")
-        self.assertContains(home_admin, 'id="account-dropdown-menu"')
-        self.assertContains(home_admin, "/staff/dashboard/")
-        self.assertContains(home_admin, 'href="/admin/"')
+        self.assertNotContains(home_admin, 'id="account-dropdown-menu"')
+        self.assertNotContains(home_admin, "/staff/dashboard/")
+        self.assertNotContains(home_admin, 'href="/admin/"')
 
-        # Admin truy cập được Staff Dashboard & Print Slip
+        # Admin truy cập được cổng Admin Dashboard (/admin/, /admin/dashboard/, /staff/dashboard/ & Print Slip)
         order = Order.objects.create(
             order_code="HD-SLIP-01",
             customer_name="Khách In Phiếu",
@@ -536,6 +538,8 @@ class AquaPlantShopTest(TestCase):
             shipping_address="HCM",
             total_amount=Decimal("65000"),
         )
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/dashboard/").status_code, 200)
         self.assertEqual(self.client.get("/staff/dashboard/").status_code, 200)
         self.assertEqual(self.client.get(f"/staff/order/{order.id}/print-slip/").status_code, 200)
 
@@ -1758,11 +1762,12 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(r_cart.status_code, 200)
         self.assertLessEqual(len(cart_ctx), 10)
 
-        # my_orders_view & staff_dashboard_view: gộp status counts bằng 1 aggregate
+        # my_orders_view (tài khoản khách) & staff_dashboard_view (tài khoản staff): gộp status counts bằng 1 aggregate
+        cust_user = User.objects.create_user(username="p2cust", password="StrongPassword123")
         staff_user = User.objects.create_user(username="p2staff", password="StrongPassword123", is_staff=True)
         for i in range(4):
             ord_obj = Order.objects.create(
-                user=staff_user,
+                user=cust_user,
                 order_code=f"HD-P2TEST-{i}",
                 customer_name="Khách P2",
                 phone="0909123456",
@@ -1778,11 +1783,13 @@ class AquaPlantShopTest(TestCase):
                 unit_price=Decimal("100000"),
             )
 
-        self.client.force_login(staff_user)
+        self.client.force_login(cust_user)
         with CaptureQueriesContext(connection) as my_ord_ctx:
             r_my = self.client.get("/my-orders/")
         self.assertEqual(r_my.status_code, 200)
         self.assertLessEqual(len(my_ord_ctx), 10)
+
+        self.client.force_login(staff_user)
 
         with CaptureQueriesContext(connection) as staff_ctx:
             r_staff = self.client.get("/staff/dashboard/")
@@ -2581,3 +2588,257 @@ class AquaPlantShopTest(TestCase):
             self.assertEqual(r.status_code, 200)
         r_chk_429 = self.client.post("/checkout/", {"customer_name": "", "phone": "123"})
         self.assertEqual(r_chk_429.status_code, 429)
+
+    def test_31_wide_layout_30_plants_and_admin_portal_separation(self):
+        """TC31: Kiểm chứng 30 cây + 6 danh mục, lọc giá, tách đăng nhập Admin/Customer & UI Xanh Trắng"""
+        from pathlib import Path
+        from django.conf import settings as dj_settings
+        import seed_data
+
+        seed_data.run_seed()
+        self.assertGreaterEqual(Category.objects.count(), 6)
+        self.assertGreaterEqual(Product.objects.filter(is_active=True).count(), 30)
+
+        base_dir = Path(dj_settings.BASE_DIR)
+        plant_webps = list((base_dir / "static" / "images" / "plants").glob("*.webp"))
+        self.assertGreaterEqual(len(plant_webps), 25)
+        for wf in plant_webps:
+            self.assertLess(wf.stat().st_size, 250 * 1024, msg=f"Ảnh cây quá lớn: {wf}")
+
+        # 1. Trang chủ dùng container rộng 1600px, topbar đầy đủ & bộ lọc khoảng giá
+        home_resp = self.client.get("/")
+        self.assertEqual(home_resp.status_code, 200)
+        home_html = home_resp.content.decode("utf-8")
+        self.assertIn("max-w-[1600px]", home_html)
+        self.assertIn("xl:grid-cols-4", home_html)
+        self.assertIn("Gọi mua: 1900-3667", home_html)
+
+        under_50 = self.client.get("/?price=under_50")
+        self.assertEqual(under_50.status_code, 200)
+        self.assertTrue(all(p.current_price < Decimal("50000") for p in under_50.context["products"]))
+
+        mid_50_100 = self.client.get("/?price=50_100")
+        self.assertEqual(mid_50_100.status_code, 200)
+        self.assertTrue(
+            all(Decimal("50000") <= p.current_price <= Decimal("100000") for p in mid_50_100.context["products"])
+        )
+
+        over_100 = self.client.get("/?price=over_100")
+        self.assertEqual(over_100.status_code, 200)
+        self.assertTrue(all(p.current_price > Decimal("100000") for p in over_100.context["products"]))
+
+        # 2. Chặn tài khoản Admin & Staff đăng nhập qua trang khách /dang-nhap/
+        adm_login_attempt = self.client.post(
+            "/dang-nhap/",
+            {"username": "admin", "password": "admin123"},
+            follow=True,
+        )
+        self.assertEqual(adm_login_attempt.status_code, 200)
+        self.assertFalse(adm_login_attempt.wsgi_request.user.is_authenticated)
+
+        stf_login_attempt = self.client.post(
+            "/dang-nhap/",
+            {"username": "nhanvien", "password": "nhanvien123"},
+            follow=True,
+        )
+        self.assertEqual(stf_login_attempt.status_code, 200)
+        self.assertFalse(stf_login_attempt.wsgi_request.user.is_authenticated)
+
+        # Tài khoản khách hàng đăng nhập bình thường
+        cust_login = self.client.post(
+            "/dang-nhap/",
+            {"username": "khachhang", "password": "123456"},
+            follow=True,
+        )
+        self.assertEqual(cust_login.status_code, 200)
+        self.assertTrue(cust_login.wsgi_request.user.is_authenticated)
+        self.client.logout()
+
+        # 3. Khách chưa đăng nhập vào /admin/dashboard/ hoặc /staff/dashboard/ phải bị đẩy về /admin/login/
+        anon_dash = self.client.get("/admin/dashboard/")
+        self.assertEqual(anon_dash.status_code, 302)
+        self.assertIn("/admin/login/", anon_dash["Location"])
+
+        # 4. Đăng nhập cổng /admin/log in -> hiển thị dashboard Xanh & Trắng, KPI và tách biệt khỏi giỏ hàng/Zalo
+        admin_user = User.objects.get(username="admin")
+        self.client.force_login(admin_user)
+        admin_home = self.client.get("/admin/")
+        self.assertEqual(admin_home.status_code, 200)
+        admin_home_html = admin_home.content.decode("utf-8")
+        self.assertIn("admin_theme.", admin_home_html)
+        self.assertIn("aq-kpi-grid", admin_home_html)
+
+        admin_ops = self.client.get("/admin/dashboard/")
+        self.assertEqual(admin_ops.status_code, 200)
+        admin_ops_html = admin_ops.content.decode("utf-8")
+        self.assertIn("AquaPlant Admin Portal", admin_ops_html)
+        self.assertNotIn("zalo.me", admin_ops_html)
+        self.assertNotIn("Giỏ hàng", admin_ops_html)
+
+        # Ngay cả khi Admin đang mở session /admin/, trang khách '/' vẫn hoàn toàn không hiện giao diện Admin
+        store_while_admin = self.client.get("/")
+        store_html = store_while_admin.content.decode("utf-8")
+        self.assertNotIn('id="account-dropdown-menu"', store_html)
+        self.assertNotIn("Quản Lý Admin", store_html)
+        self.assertIn("Đăng nhập", store_html)
+
+    def test_32_chatbot_key_rotation_token_cap_and_ui(self):
+        """TC32: Đổi tên trang Chọn Cây, Chatbot thay FAQ, nút tròn nổi, xoay tua API key & giới hạn token"""
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from django.core.cache import cache as dj_cache
+        from django.test import override_settings
+        from shop.ai_assistant import build_chatbot_store_context, is_gemini_key_on_cooldown
+
+        # 1. Đổi tên tiêu đề trên /tro-ly-chon-cay/
+        assist_resp = self.client.get("/tro-ly-chon-cay/")
+        self.assertEqual(assist_resp.status_code, 200)
+        assist_html = assist_resp.content.decode("utf-8")
+        self.assertIn("Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
+        self.assertNotIn("Trợ Lý Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
+
+        # 2. Thanh menu thay Hỏi Đáp FAQ -> Chatbot Tư Vấn (không icon robot), bỏ banner xanh lá ở trang chủ,
+        # có nút tròn nổi + popup gọn
+        home_resp = self.client.get("/")
+        self.assertEqual(home_resp.status_code, 200)
+        home_html = home_resp.content.decode("utf-8")
+        self.assertIn("Chatbot Tư Vấn", home_html)
+        self.assertNotIn(">Hỏi Đáp FAQ<", home_html)
+        self.assertNotIn("fa-robot", home_html)
+        self.assertNotIn("Hệ Sinh Thái Cây Thủy Sinh Chuẩn Trại", home_html)
+        self.assertNotIn("GEMINI_API_KEYS", home_html)
+        self.assertIn('id="aq-support-toggle"', home_html)
+        self.assertIn('id="aq-support-menu"', home_html)
+        self.assertIn('id="aq-chatbot-fab"', home_html)
+        self.assertIn('id="aq-chatbot-popup"', home_html)
+        self.assertIn('<svg viewBox="0 0 64 64"', home_html)
+        self.assertIn("/static/js/chatbot", home_html)
+
+        # 3. Trang /chatbot/ trả 200 OK, đã xóa header banner, khung chat bên trái / gợi ý bên phải, không lộ env
+        with override_settings(GEMINI_API_KEY="", GEMINI_API_KEYS=[]):
+            chat_page = self.client.get("/chatbot/")
+            self.assertEqual(chat_page.status_code, 200)
+            chat_html = chat_page.content.decode("utf-8")
+            self.assertNotIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+            self.assertIn("AquaPlant Support", chat_html)
+            self.assertIn("Câu Hỏi Gợi Ý Nhanh", chat_html)
+            self.assertLess(chat_html.index('data-chatbot-root="page"'), chat_html.index("Câu Hỏi Gợi Ý Nhanh"))
+            self.assertNotIn("GEMINI_API_KEYS", chat_html)
+            self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
+            self.assertNotIn('id="aq-chatbot-fab"', chat_html)
+            self.assertNotIn("<style", chat_html.lower())
+            self.assertNotIn("onclick=", chat_html.lower())
+
+        with override_settings(GEMINI_API_KEYS=["key-active-1"]):
+            chat_ready = self.client.get("/chatbot/")
+            self.assertEqual(chat_ready.status_code, 200)
+            self.assertIn("Sẵn sàng tư vấn từ dữ liệu cửa hàng", chat_ready.content.decode("utf-8"))
+
+        # 4. Không có API key -> trả 503 thân thiện (không lộ tên biến env & không trả lời mẫu giả)
+        dj_cache.clear()
+        with override_settings(GEMINI_API_KEY="", GEMINI_API_KEYS=[]):
+            unconf_resp = self.client.post(
+                "/chatbot/api/",
+                data=json.dumps({"message": "Hồ 40cm trồng cây gì?"}),
+                content_type="application/json",
+            )
+            self.assertEqual(unconf_resp.status_code, 503)
+            unconf_json = unconf_resp.json()
+            self.assertFalse(unconf_json["success"])
+            self.assertEqual(unconf_json["error_code"], "not_configured")
+            self.assertIn("Chatbot tạm thời chưa hoạt động", unconf_json["error"])
+            self.assertNotIn("GEMINI_API_KEY", unconf_json["error"])
+
+        # 5. Ngữ cảnh CSDL chứa đúng sản phẩm thật & Xoay tua Key (Key A dính 429 -> tự xoay Key B + giới hạn token)
+        dj_cache.clear()
+        store_ctx = build_chatbot_store_context()
+        self.assertIn(self.product.name, store_ctx)
+
+        captured_keys = []
+        captured_gen_cfgs = []
+
+        class FakeClient:
+            def __init__(self, api_key, **kwargs):
+                self._api_key = api_key
+                self.interactions = self
+
+            def create(self, **kwargs):
+                captured_keys.append(self._api_key)
+                captured_gen_cfgs.append(kwargs.get("generation_config"))
+                if self._api_key == "KEY_QUOTA_A":
+                    raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+                payload = {
+                    "reply": f"Bạn có thể chọn **{self_prod_name}** với giá ưu đãi.",
+                    "recommended_product_ids": [self_prod_id, 999999],
+                    "follow_up_questions": ["Cây này có cần CO2 không?", "Giá combo hồ 40cm bao nhiêu?"],
+                }
+                return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
+
+        self_prod_id = self.product.id
+        self_prod_name = self.product.name
+
+        with (
+            override_settings(
+                GEMINI_API_KEY="KEY_QUOTA_A",
+                GEMINI_API_KEYS=["KEY_QUOTA_A", "KEY_HEALTHY_B"],
+                GEMINI_CHAT_MAX_OUTPUT_TOKENS=1024,
+            ),
+            patch("shop.ai_assistant.genai.Client", side_effect=FakeClient),
+        ):
+            ok_resp = self.client.post(
+                "/chatbot/api/",
+                data=json.dumps(
+                    {
+                        "message": "Cây nào không cần CO2?",
+                        "history": [{"role": "user", "content": "Xin chào"}],
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+            ok_json = ok_resp.json()
+            self.assertTrue(ok_json["success"])
+            self.assertEqual(captured_keys, ["KEY_QUOTA_A", "KEY_HEALTHY_B"])
+            self.assertTrue(is_gemini_key_on_cooldown("KEY_QUOTA_A"))
+            self.assertFalse(is_gemini_key_on_cooldown("KEY_HEALTHY_B"))
+            self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 1024)
+            self.assertEqual(ok_json["max_output_tokens"], 1024)
+            self.assertEqual(len(ok_json["follow_up_questions"]), 2)
+            # 5b. Khi model 1 gặp 503 high demand nhưng cùng key đó có model dự phòng -> thử tiếp trên chính key đó
+            dj_cache.clear()
+            captured_503 = []
+
+            class Fake503FallbackClient:
+                def __init__(self, api_key, **kwargs):
+                    self._api_key = api_key
+                    self.interactions = self
+
+                def create(self, **kwargs):
+                    captured_503.append((self._api_key, kwargs.get("model")))
+                    if kwargs.get("model") == "gemini-3.5-flash-lite":
+                        raise RuntimeError("503 service_unavailable: high demand")
+                    payload = {
+                        "reply": "Đã tự chuyển model dự phòng thành công.",
+                        "recommended_product_ids": [self_prod_id],
+                    }
+                    return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
+
+            with (
+                override_settings(
+                    GEMINI_API_KEY="KEY_OK_A",
+                    GEMINI_API_KEYS=["KEY_OK_A", "KEY_OK_B"],
+                ),
+                patch("shop.ai_assistant.genai.Client", side_effect=Fake503FallbackClient),
+            ):
+                resp_503 = self.client.post(
+                    "/chatbot/api/",
+                    data=json.dumps({"message": "Tư vấn giúp mình"}),
+                    content_type="application/json",
+                )
+                self.assertEqual(resp_503.status_code, 200)
+                self.assertEqual(captured_503[0][0], captured_503[1][0])
+                self.assertFalse(is_gemini_key_on_cooldown(captured_503[0][0]))
+
+            # Chỉ trả thẻ sản phẩm thật có trong DB (ID 999999 bị lọc bỏ)
+            self.assertEqual([p["id"] for p in ok_json["products"]], [self.product.id])
