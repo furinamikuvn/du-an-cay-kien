@@ -9,7 +9,7 @@
     <!-- Inline SVG Favicon (Tránh lỗi 404 /favicon.ico) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233D6B4E'/%3E%3Cpath d='M32 14c-8 8-12 16-12 24a12 12 0 0024 0c0-8-4-16-12-24z' fill='%23ffffff'/%3E%3C/svg%3E">
     <!-- Compiled Tailwind CSS -->
-    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=20261202">
     <!-- Font Awesome Icons (Verified SRI Hash) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     <!-- Google Fonts: Plus Jakarta Sans -->
@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="{% static 'js/app.js' %}" defer></script>
-    <script src="{% static 'js/chatbot.js' %}" defer></script>
+    <script src="{% static 'js/chatbot.js' %}?v=20261202" defer></script>
 </head>
 <body class="bg-[#F8FAFC] text-slate-800 font-sans flex flex-col min-h-screen overflow-x-hidden">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#2F5C3E] focus:text-white focus:text-xs focus:font-bold focus:outline-none focus:ring-2 focus:ring-white">
@@ -57,7 +57,7 @@
                     <i class="fa-solid fa-tag" aria-hidden="true"></i> Mã giảm 10%: AQUA2026
                 </a>
                 <a href="{% url 'chatbot' %}" class="hidden md:inline-flex items-center gap-1 text-white/95 hover:text-white hover:underline whitespace-nowrap">
-                    <i class="fa-solid fa-robot" aria-hidden="true"></i> Trợ lý Chatbot
+                    Hỗ trợ
                 </a>
             </div>
         </div>
@@ -207,9 +207,8 @@
                         <a href="{% url 'article_list' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'article_list' or request.resolver_match.url_name == 'article_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Cẩm Nang Thủy Sinh
                         </a>
-                        <a href="{% url 'chatbot' %}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'chatbot' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
-                            <i class="fa-solid fa-robot text-[11px]" aria-hidden="true"></i>
-                            <span>Chatbot Tư Vấn</span>
+                        <a href="{% url 'chatbot' %}" class="min-h-[44px] inline-flex items-center px-3.5 sm:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'chatbot' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                            Chatbot Tư Vấn
                         </a>
                     </nav>
                     <div class="hidden xl:flex items-center gap-2 text-[11px] font-bold text-[#2F5C3E] pl-4 flex-shrink-0">
@@ -293,56 +292,65 @@
     </footer>
 
     {% if request.resolver_match.url_name != 'chatbot' %}
-    <!-- Khung Popup Chatbot AI Nổi -->
+    <!-- Khung Popup Chatbot AI Nổi (Gọn góc phải kiểu Support Widget) -->
     <section id="aq-chatbot-popup"
              data-chatbot-root="popup"
-             aria-label="Chatbot Tư Vấn AquaPlant"
-             class="hidden fixed bottom-20 left-3 right-3 sm:left-auto sm:right-5 z-50 sm:w-[390px] max-w-[390px] ml-auto h-[520px] max-h-[calc(100vh-120px)] bg-white border border-slate-200 shadow-2xl rounded-2xl flex flex-col overflow-hidden">
-        <div class="bg-[#2F5C3E] text-white px-4 py-3 flex items-center justify-between gap-2 flex-shrink-0">
+             aria-label="AquaPlant Support"
+             class="hidden fixed bottom-20 right-5 z-50 w-[376px] max-w-[calc(100vw-24px)] h-[510px] max-h-[calc(100vh-110px)] bg-white border border-slate-200 shadow-2xl rounded-2xl flex flex-col overflow-hidden">
+        <div class="bg-[#2F5C3E] text-white px-3.5 py-3 flex items-center justify-between gap-2 flex-shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full bg-white/15 border border-white/25 flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-robot text-sm" aria-hidden="true"></i>
+                <div class="w-8 h-8 rounded-full bg-white text-[#2F5C3E] flex items-center justify-center text-[11px] font-black tracking-tight flex-shrink-0 shadow-sm">
+                    AP
                 </div>
                 <div class="min-w-0">
-                    <h2 class="text-xs font-extrabold tracking-tight truncate">Chatbot Tư Vấn AquaPlant</h2>
-                    <p class="text-[10px] text-white/85 truncate">Trả lời từ kho cây &amp; dữ liệu cửa hàng</p>
+                    <h2 class="text-xs font-extrabold tracking-tight truncate">AquaPlant Support</h2>
+                    <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-white/90">
+                        {% if chatbot_configured %}
+                        <span class="inline-flex items-center gap-1 bg-white/15 px-1.5 py-0.5 rounded-full font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Trực tuyến
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 bg-white/15 px-1.5 py-0.5 rounded-full font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span> Tạm ngưng
+                        </span>
+                        {% endif %}
+                        {% if shop_zalo_url %}
+                        <span aria-hidden="true">&middot;</span>
+                        <a href="{{ shop_zalo_url }}" target="_blank" rel="noopener noreferrer" class="hover:underline truncate">Liên hệ Zalo</a>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
             <div class="flex items-center gap-1 flex-shrink-0">
+                <button type="button"
+                        data-chatbot-clear
+                        title="Làm mới hội thoại"
+                        aria-label="Làm mới hội thoại"
+                        class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-[11px] text-white transition cursor-pointer">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                </button>
                 <a href="{% url 'chatbot' %}"
                    title="Mở trang Chatbot đầy đủ"
                    aria-label="Mở trang Chatbot đầy đủ"
-                   class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs text-white transition">
+                   class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-[11px] text-white transition">
                     <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
                 </a>
                 <button type="button"
-                        data-chatbot-clear
-                        title="Xóa lịch sử trò chuyện"
-                        aria-label="Xóa lịch sử trò chuyện"
-                        class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs text-white transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
-                </button>
-                <button type="button"
                         id="aq-chatbot-close"
-                        title="Đóng Chatbot"
-                        aria-label="Đóng Chatbot"
-                        class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-sm font-bold text-white transition cursor-pointer">
+                        title="Đóng hộp chat"
+                        aria-label="Đóng hộp chat"
+                        class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold text-white transition cursor-pointer">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
 
-        {% if not chatbot_configured %}
-        <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-3 py-2 text-[11px] flex-shrink-0">
-            <span class="font-bold">Chưa gắn API key Gemini:</span> Máy chủ chưa có <span class="font-mono font-bold">GEMINI_API_KEYS</span> / <span class="font-mono font-bold">GEMINI_API_KEY</span>.
-        </div>
-        {% endif %}
-
-        <div data-chatbot-messages class="flex-1 overflow-y-auto p-3 space-y-3 bg-[#F8FAFC] text-xs">
+        <div data-chatbot-messages class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#F8FAFC] text-xs">
+            {% if chatbot_configured %}
             <div data-chatbot-welcome class="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-sm">
-                <p class="font-bold text-slate-800">Xin chào! Mình là Chatbot AI của AquaPlant.</p>
+                <p class="font-bold text-slate-800">Xin chào! Mình là trợ lý tư vấn AquaPlant.</p>
                 <p class="text-[11px] text-slate-600 leading-relaxed">
-                    Mình tra cứu trực tiếp kho cây, giá bán, tồn kho, combo hồ mẫu và chính sách giao hàng của cửa hàng để tư vấn cho bạn.
+                    Mình tra cứu trực tiếp kho cây, giá bán, tồn kho, combo hồ mẫu và chính sách giao hàng để tư vấn cho bạn.
                 </p>
                 <div class="flex flex-wrap gap-1.5 pt-1">
                     <button type="button" data-chatbot-chip="Hồ 40cm không CO2 nên trồng cây gì?" class="px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] rounded-full text-[11px] font-semibold transition cursor-pointer">
@@ -356,6 +364,29 @@
                     </button>
                 </div>
             </div>
+            {% else %}
+            <div data-chatbot-welcome class="flex flex-col items-center justify-center text-center py-10 px-4 space-y-3">
+                <div class="w-12 h-12 rounded-full bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] flex items-center justify-center text-sm font-black">
+                    AP
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-extrabold text-slate-900">Chatbot tạm thời chưa hoạt động</p>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                        Bạn vui lòng liên hệ trực tiếp qua Zalo hoặc gọi Hotline {{ shop_hotline }} để được tư vấn nhanh nhất.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {% if shop_zalo_url %}
+                    <a href="{{ shop_zalo_url }}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg bg-[#0068FF] hover:bg-[#0054CC] text-white text-[11px] font-bold transition">
+                        Nhắn Zalo ngay
+                    </a>
+                    {% endif %}
+                    <a href="tel:{{ shop_hotline_tel }}" class="px-3.5 py-2 rounded-lg bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-[11px] font-bold transition">
+                        Gọi {{ shop_hotline }}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         <form data-chatbot-form
@@ -391,8 +422,8 @@
                 title="Mở Chatbot tư vấn AquaPlant"
                 aria-label="Mở Chatbot tư vấn AquaPlant"
                 class="relative w-12 h-12 rounded-full bg-[#2F5C3E] hover:bg-[#172C1E] text-white shadow-lg border-2 border-white flex items-center justify-center text-base transition cursor-pointer">
-            <i class="fa-solid fa-robot" aria-hidden="true"></i>
-            <span class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white"></span>
+            <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+            <span class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full {% if chatbot_configured %}bg-emerald-400{% else %}bg-amber-400{% endif %} border-2 border-white"></span>
         </button>
         {% endif %}
         {% if shop_zalo_url %}

@@ -2698,26 +2698,32 @@ class AquaPlantShopTest(TestCase):
         self.assertIn("Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
         self.assertNotIn("Trợ Lý Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
 
-        # 2. Thanh menu thay Hỏi Đáp FAQ -> Chatbot Tư Vấn & có nút tròn nổi + popup trên trang chủ
+        # 2. Thanh menu thay Hỏi Đáp FAQ -> Chatbot Tư Vấn (không icon robot), bỏ banner xanh lá ở trang chủ,
+        # có nút tròn nổi + popup gọn
         home_resp = self.client.get("/")
         self.assertEqual(home_resp.status_code, 200)
         home_html = home_resp.content.decode("utf-8")
         self.assertIn("Chatbot Tư Vấn", home_html)
         self.assertNotIn(">Hỏi Đáp FAQ<", home_html)
+        self.assertNotIn("fa-robot", home_html)
+        self.assertNotIn("Hệ Sinh Thái Cây Thủy Sinh Chuẩn Trại", home_html)
+        self.assertNotIn("GEMINI_API_KEYS", home_html)
         self.assertIn('id="aq-chatbot-fab"', home_html)
         self.assertIn('id="aq-chatbot-popup"', home_html)
         self.assertIn("/static/js/chatbot", home_html)
 
-        # 3. Trang /chatbot/ trả 200 OK và không vi phạm CSP inline
+        # 3. Trang /chatbot/ trả 200 OK, không lộ cấu hình kỹ thuật và không vi phạm CSP inline
         chat_page = self.client.get("/chatbot/")
         self.assertEqual(chat_page.status_code, 200)
         chat_html = chat_page.content.decode("utf-8")
         self.assertIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+        self.assertNotIn("GEMINI_API_KEYS", chat_html)
+        self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
         self.assertNotIn('id="aq-chatbot-fab"', chat_html)
         self.assertNotIn("<style", chat_html.lower())
         self.assertNotIn("onclick=", chat_html.lower())
 
-        # 4. Không có API key -> trả 503 trung thực (TUYỆT ĐỐI không trả lời theo mẫu giả)
+        # 4. Không có API key -> trả 503 thân thiện (không lộ tên biến env & không trả lời mẫu giả)
         dj_cache.clear()
         with override_settings(GEMINI_API_KEY="", GEMINI_API_KEYS=[]):
             unconf_resp = self.client.post(
@@ -2729,6 +2735,8 @@ class AquaPlantShopTest(TestCase):
             unconf_json = unconf_resp.json()
             self.assertFalse(unconf_json["success"])
             self.assertEqual(unconf_json["error_code"], "not_configured")
+            self.assertIn("Chatbot tạm thời chưa hoạt động", unconf_json["error"])
+            self.assertNotIn("GEMINI_API_KEY", unconf_json["error"])
 
         # 5. Ngữ cảnh CSDL chứa đúng sản phẩm thật & Xoay tua Key (Key A dính 429 -> tự xoay Key B + giới hạn token)
         dj_cache.clear()

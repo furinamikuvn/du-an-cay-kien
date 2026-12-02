@@ -1245,8 +1245,7 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
     if not ordered_keys:
         raise ChatbotUnavailableError(
             "not_configured",
-            "Chatbot AI chưa được gắn khóa API trên máy chủ (GEMINI_API_KEYS / GEMINI_API_KEY). "
-            "Vui lòng liên hệ Hotline hoặc Zalo bên góc phải.",
+            "Chatbot tạm thời chưa hoạt động. Vui lòng liên hệ Zalo hoặc Hotline để được hỗ trợ ngay.",
         )
 
     safe_history = []
@@ -1280,7 +1279,6 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
     call_timeout = float(getattr(settings, "GEMINI_CHAT_TIMEOUT", 15) or 15)
     schema = ChatbotReply.model_json_schema()
 
-    last_error = None
     saw_quota_or_auth = False
 
     for key_idx, api_key in enumerate(ordered_keys, start=1):
@@ -1332,7 +1330,6 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
                     model_name,
                     exc,
                 )
-                last_error = exc
                 if _is_key_rotation_error(exc, has_multiple_keys=len(ordered_keys) > 1):
                     saw_quota_or_auth = True
                     mark_gemini_key_cooldown(api_key)
@@ -1344,10 +1341,9 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
     if saw_quota_or_auth:
         raise ChatbotUnavailableError(
             "quota_exhausted",
-            "Tất cả API key dự phòng của Chatbot hiện đang chạm giới hạn lượt gọi. "
-            "Vui lòng thử lại sau ít phút hoặc nhắn Zalo / gọi Hotline.",
+            "Chatbot tạm thời chưa hoạt động. Vui lòng thử lại sau ít phút hoặc liên hệ Zalo / Hotline.",
         )
     raise ChatbotUnavailableError(
         "provider_error",
-        f"Không thể kết nối tới Gemini API lúc này ({last_error}). Vui lòng thử lại sau hoặc liên hệ Hotline.",
+        "Chatbot tạm thời chưa hoạt động. Vui lòng thử lại sau ít phút hoặc liên hệ Zalo / Hotline.",
     )

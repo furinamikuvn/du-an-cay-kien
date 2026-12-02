@@ -886,7 +886,7 @@ def chatbot_api_view(request):
             {
                 "success": False,
                 "error_code": "provider_error",
-                "error": "Kết nối tới Gemini API tạm gián đoạn. Vui lòng thử lại sau hoặc liên hệ Hotline.",
+                "error": "Chatbot tạm thời chưa hoạt động. Vui lòng thử lại sau ít phút hoặc liên hệ Zalo / Hotline.",
             },
             status=503,
         )
