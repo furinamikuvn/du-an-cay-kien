@@ -2769,8 +2769,9 @@ class AquaPlantShopTest(TestCase):
                 if self._api_key == "KEY_QUOTA_A":
                     raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
                 payload = {
-                    "reply": f"Bạn có thể chọn {self_prod_name} với giá ưu đãi.",
+                    "reply": f"Bạn có thể chọn **{self_prod_name}** với giá ưu đãi.",
                     "recommended_product_ids": [self_prod_id, 999999],
+                    "follow_up_questions": ["Cây này có cần CO2 không?", "Giá combo hồ 40cm bao nhiêu?"],
                 }
                 return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
 
@@ -2781,7 +2782,7 @@ class AquaPlantShopTest(TestCase):
             override_settings(
                 GEMINI_API_KEY="KEY_QUOTA_A",
                 GEMINI_API_KEYS=["KEY_QUOTA_A", "KEY_HEALTHY_B"],
-                GEMINI_CHAT_MAX_OUTPUT_TOKENS=384,
+                GEMINI_CHAT_MAX_OUTPUT_TOKENS=1024,
             ),
             patch("shop.ai_assistant.genai.Client", side_effect=FakeClient),
         ):
@@ -2801,8 +2802,9 @@ class AquaPlantShopTest(TestCase):
             self.assertEqual(captured_keys, ["KEY_QUOTA_A", "KEY_HEALTHY_B"])
             self.assertTrue(is_gemini_key_on_cooldown("KEY_QUOTA_A"))
             self.assertFalse(is_gemini_key_on_cooldown("KEY_HEALTHY_B"))
-            self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 384)
-            self.assertEqual(ok_json["max_output_tokens"], 384)
+            self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 1024)
+            self.assertEqual(ok_json["max_output_tokens"], 1024)
+            self.assertEqual(len(ok_json["follow_up_questions"]), 2)
             # 5b. Khi model 1 gặp 503 high demand nhưng cùng key đó có model dự phòng -> thử tiếp trên chính key đó
             dj_cache.clear()
             captured_503 = []

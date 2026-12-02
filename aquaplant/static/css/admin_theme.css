@@ -103,6 +103,23 @@ input[type="radio"] {
     accent-color: #417690;
 }
 
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="search"],
+input[type="date"],
+input[type="time"],
+textarea,
+select,
+.vTextField,
+.vIntegerField,
+#searchbar,
+#nav-filter {
+    border-radius: 0 !important;
+}
+
 body {
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: #F4F7F9;

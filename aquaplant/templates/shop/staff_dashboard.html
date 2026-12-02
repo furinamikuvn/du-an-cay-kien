@@ -190,7 +190,7 @@
                                 <form method="POST" action="{% url 'update_order_status' order.id %}" class="relative inline-flex items-center gap-1">
                                     {% csrf_token %}
                                     <label for="status-select-{{ order.id }}" class="sr-only">Trạng thái đơn {{ order.order_code }}</label>
-                                    <select id="status-select-{{ order.id }}" name="status" class="bg-white border border-slate-300 rounded text-[11px] px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#417690]/30 focus:border-[#417690]">
+                                    <select id="status-select-{{ order.id }}" name="status" class="bg-white border border-slate-300 rounded-none text-[11px] px-2 py-1 focus:outline-none focus:ring-2 focus:ring-[#417690]/30 focus:border-[#417690]">
                                         {% for st_val, st_lbl in status_choices %}
                                         <option value="{{ st_val }}" {% if order.status == st_val %}selected{% endif %}>{{ st_lbl }}</option>
                                         {% endfor %}

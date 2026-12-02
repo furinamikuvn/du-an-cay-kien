@@ -105,7 +105,137 @@
         return card;
     }
 
-    function createBubble(item, csrfToken) {
+    function appendInlineMarkdown(parent, text) {
+        var str = String(text || "");
+        var pattern = /(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)\s]+\))/g;
+        var lastIdx = 0;
+        var match;
+        while ((match = pattern.exec(str)) !== null) {
+            if (match.index > lastIdx) {
+                parent.appendChild(document.createTextNode(str.slice(lastIdx, match.index)));
+            }
+            var token = match[0];
+            if (token.indexOf("**") === 0) {
+                var strong = document.createElement("strong");
+                strong.className = "font-bold text-slate-900";
+                strong.textContent = token.slice(2, -2);
+                parent.appendChild(strong);
+            } else {
+                var linkMatch = /^\[([^\]]+)\]\((\/[^)\s]+)\)$/.exec(token);
+                if (linkMatch) {
+                    var a = document.createElement("a");
+                    a.href = linkMatch[2];
+                    a.className = "font-semibold text-[#2F5C3E] underline hover:text-[#172C1E]";
+                    a.textContent = linkMatch[1];
+                    parent.appendChild(a);
+                } else {
+                    parent.appendChild(document.createTextNode(token));
+                }
+            }
+            lastIdx = pattern.lastIndex;
+        }
+        if (lastIdx < str.length) {
+            parent.appendChild(document.createTextNode(str.slice(lastIdx)));
+        }
+    }
+
+    function parseTableRow(line) {
+        return line
+            .trim()
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .split("|")
+            .map(function (c) {
+                return c.trim();
+            });
+    }
+
+    function isTableDivider(line) {
+        return /^\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?$/.test(line.trim());
+    }
+
+    function renderMarkdownInto(container, mdText) {
+        var lines = String(mdText || "").replace(/\r\n/g, "\n").split("\n");
+        var i = 0;
+        while (i < lines.length) {
+            var line = lines[i];
+            var trimmed = line.trim();
+            if (!trimmed) {
+                i += 1;
+                continue;
+            }
+            // Bảng Markdown
+            if (trimmed.indexOf("|") !== -1 && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+                var tableWrap = document.createElement("div");
+                tableWrap.className = "overflow-x-auto my-2 border border-slate-200";
+                var table = document.createElement("table");
+                table.className = "w-full text-[11px] border-collapse";
+
+                var thead = document.createElement("thead");
+                var headTr = document.createElement("tr");
+                headTr.className = "bg-[#EEF5F0] text-[#2F5C3E]";
+                parseTableRow(trimmed).forEach(function (cell) {
+                    var th = document.createElement("th");
+                    th.className = "px-2 py-1.5 text-left font-bold border-b border-slate-200 whitespace-nowrap";
+                    appendInlineMarkdown(th, cell);
+                    headTr.appendChild(th);
+                });
+                thead.appendChild(headTr);
+                table.appendChild(thead);
+
+                var tbody = document.createElement("tbody");
+                i += 2;
+                while (i < lines.length && lines[i].trim().indexOf("|") !== -1) {
+                    var rowTr = document.createElement("tr");
+                    rowTr.className = "border-b border-slate-100 last:border-b-0 bg-white";
+                    parseTableRow(lines[i]).forEach(function (cell) {
+                        var td = document.createElement("td");
+                        td.className = "px-2 py-1.5 text-slate-700 align-top";
+                        appendInlineMarkdown(td, cell);
+                        rowTr.appendChild(td);
+                    });
+                    tbody.appendChild(rowTr);
+                    i += 1;
+                }
+                table.appendChild(tbody);
+                tableWrap.appendChild(table);
+                container.appendChild(tableWrap);
+                continue;
+            }
+            // Danh sách gạch đầu dòng hoặc đánh số
+            if (/^([-*+]|\d+\.)\s+/.test(trimmed)) {
+                var isOrdered = /^\d+\.\s+/.test(trimmed);
+                var listEl = document.createElement(isOrdered ? "ol" : "ul");
+                listEl.className = (isOrdered ? "list-decimal " : "list-disc ") + "pl-4 my-1.5 space-y-1";
+                while (i < lines.length && /^([-*+]|\d+\.)\s+/.test(lines[i].trim())) {
+                    var li = document.createElement("li");
+                    li.className = "text-slate-800";
+                    appendInlineMarkdown(li, lines[i].trim().replace(/^([-*+]|\d+\.)\s+/, ""));
+                    listEl.appendChild(li);
+                    i += 1;
+                }
+                container.appendChild(listEl);
+                continue;
+            }
+            // Tiêu đề Markdown ###
+            if (/^#{1,4}\s+/.test(trimmed)) {
+                var hEl = document.createElement("p");
+                hEl.className = "font-extrabold text-slate-900 mt-2 mb-1";
+                appendInlineMarkdown(hEl, trimmed.replace(/^#{1,4}\s+/, ""));
+                container.appendChild(hEl);
+                i += 1;
+                continue;
+            }
+            // Đoạn văn thường
+            var pEl = document.createElement("p");
+            pEl.className = "my-1 leading-relaxed";
+            appendInlineMarkdown(pEl, trimmed);
+            container.appendChild(pEl);
+            i += 1;
+        }
+    }
+
+    function createBubble(item, csrfToken, isLatestAssistant, onFollowUpClick) {
         var wrapper = document.createElement("div");
         var isUser = item.role === "user";
         var isError = item.role === "error";
@@ -115,12 +245,14 @@
         var bubble = document.createElement("div");
         if (isUser) {
             bubble.className = "max-w-[85%] bg-[#3D6B4E] text-white px-3 py-2 rounded-2xl rounded-br-sm text-xs leading-relaxed whitespace-pre-line shadow-sm";
+            bubble.textContent = item.content || "";
         } else if (isError) {
             bubble.className = "max-w-[92%] bg-rose-50 border border-rose-200 text-rose-800 px-3 py-2 rounded-xl text-xs leading-relaxed whitespace-pre-line";
+            bubble.textContent = item.content || "";
         } else {
-            bubble.className = "max-w-[92%] bg-white border border-slate-200 text-slate-800 px-3 py-2.5 rounded-2xl rounded-bl-sm text-xs leading-relaxed whitespace-pre-line shadow-sm";
+            bubble.className = "max-w-[95%] bg-white border border-slate-200 text-slate-800 px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-xs leading-relaxed shadow-sm";
+            renderMarkdownInto(bubble, item.content || "");
         }
-        bubble.textContent = item.content || "";
         wrapper.appendChild(bubble);
 
         if (!isUser && !isError && Array.isArray(item.products) && item.products.length > 0) {
@@ -130,6 +262,28 @@
                 prodList.appendChild(createProductCard(prod, csrfToken));
             });
             wrapper.appendChild(prodList);
+        }
+
+        if (isLatestAssistant && Array.isArray(item.followUps) && item.followUps.length > 0 && onFollowUpClick) {
+            var followWrap = document.createElement("div");
+            followWrap.className = "w-full max-w-[95%] flex flex-wrap items-center gap-1.5 pt-0.5";
+            var label = document.createElement("span");
+            label.className = "text-[10px] font-bold text-slate-500 mr-0.5";
+            label.textContent = "Hỏi tiếp:";
+            followWrap.appendChild(label);
+
+            item.followUps.slice(0, 3).forEach(function (qText) {
+                var fBtn = document.createElement("button");
+                fBtn.type = "button";
+                fBtn.setAttribute("data-chatbot-followup", "1");
+                fBtn.className = "px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] text-[11px] font-semibold text-left transition cursor-pointer";
+                fBtn.textContent = qText;
+                fBtn.addEventListener("click", function () {
+                    onFollowUpClick(qText);
+                });
+                followWrap.appendChild(fBtn);
+            });
+            wrapper.appendChild(followWrap);
         }
         return wrapper;
     }
@@ -156,8 +310,15 @@
                 el.remove();
             });
             var history = loadHistory();
-            history.forEach(function (item) {
-                var node = createBubble(item, csrfToken);
+            var lastAssistantIdx = -1;
+            for (var idx = history.length - 1; idx >= 0; idx -= 1) {
+                if (history[idx].role === "assistant") {
+                    lastAssistantIdx = idx;
+                    break;
+                }
+            }
+            history.forEach(function (item, idx) {
+                var node = createBubble(item, csrfToken, idx === lastAssistantIdx, sendMessage);
                 node.setAttribute("data-chatbot-msg-item", "1");
                 messagesBox.appendChild(node);
             });
@@ -231,6 +392,7 @@
                             role: "assistant",
                             content: res.data.reply || "",
                             products: Array.isArray(res.data.products) ? res.data.products : [],
+                            followUps: Array.isArray(res.data.follow_up_questions) ? res.data.follow_up_questions : [],
                         });
                     } else {
                         var errText = (res.data && res.data.error) || "Không thể kết nối tới Chatbot AI lúc này.";

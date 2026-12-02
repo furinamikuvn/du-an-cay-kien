@@ -9,7 +9,7 @@
     <!-- Inline SVG Favicon (Tránh lỗi 404 /favicon.ico) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%233D6B4E'/%3E%3Cpath d='M32 14c-8 8-12 16-12 24a12 12 0 0024 0c0-8-4-16-12-24z' fill='%23ffffff'/%3E%3C/svg%3E">
     <!-- Compiled Tailwind CSS -->
-    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=20261202c">
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=20261202d">
     <!-- Font Awesome Icons (Verified SRI Hash) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
     <!-- Google Fonts: Plus Jakarta Sans -->
@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="{% static 'js/app.js' %}" defer></script>
-    <script src="{% static 'js/chatbot.js' %}?v=20261202b" defer></script>
+    <script src="{% static 'js/chatbot.js' %}?v=20261202d" defer></script>
 </head>
 <body class="bg-[#F8FAFC] text-slate-800 font-sans flex flex-col min-h-screen overflow-x-hidden">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-[#2F5C3E] focus:text-white focus:text-xs focus:font-bold focus:outline-none focus:ring-2 focus:ring-white">
@@ -25,7 +25,7 @@
     </a>
 
     <!-- 0. THANH THÔNG BÁO & TIỆN ÍCH TRÊN CÙNG -->
-    <div class="bg-[#2F5C3E] text-white text-[11px] py-1.5 px-3 sm:px-5 lg:px-8 border-b border-[#23442E]">
+    <div class="bg-[#2F5C3E] text-white text-xs py-2.5 px-3 sm:px-5 lg:px-8 border-b border-[#23442E]">
         <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-3 overflow-hidden">
             <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <span class="inline-flex items-center gap-1 bg-white/15 px-2 py-0.5 font-extrabold uppercase tracking-wider flex-shrink-0">
@@ -191,23 +191,23 @@
         <div class="bg-[#F5F8F5] border-t border-slate-200 relative">
             <div class="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 relative flex items-center justify-between">
                 <div id="subnav-scroller" class="flex-1 flex items-center justify-between overflow-x-auto no-scrollbar pr-8 lg:pr-0">
-                    <nav aria-label="Điều hướng chính" class="flex items-center gap-1 text-xs whitespace-nowrap">
-                        <a href="{% url 'home' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'product_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                    <nav aria-label="Điều hướng chính" class="flex items-center gap-1 text-[13px] sm:text-sm whitespace-nowrap">
+                        <a href="{% url 'home' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'product_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Cửa Hàng
                         </a>
-                        <a href="{% url 'plant_assistant' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_assistant' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                        <a href="{% url 'plant_assistant' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_assistant' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Trợ Lý Chọn Cây
                         </a>
-                        <a href="{% url 'plant_quantity' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_quantity' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                        <a href="{% url 'plant_quantity' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'plant_quantity' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Tính Số Lượng Cây
                         </a>
-                        <a href="{% url 'layout_presets' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'layout_presets' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                        <a href="{% url 'layout_presets' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'layout_presets' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Combo Bố Cục Mẫu
                         </a>
-                        <a href="{% url 'article_list' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'article_list' or request.resolver_match.url_name == 'article_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                        <a href="{% url 'article_list' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'article_list' or request.resolver_match.url_name == 'article_detail' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Cẩm Nang Thủy Sinh
                         </a>
-                        <a href="{% url 'chatbot' %}" class="min-h-[44px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'chatbot' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-700 font-medium hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
+                        <a href="{% url 'chatbot' %}" class="min-h-[46px] inline-flex items-center px-2.5 sm:px-3 lg:px-4 py-2.5 transition border-b-4 {% if request.resolver_match.url_name == 'chatbot' %}bg-[#3D6B4E] text-white font-extrabold border-[#172C1E] shadow-sm{% else %}text-slate-800 font-bold hover:text-[#2F5C3E] hover:bg-[#EEF5F0] border-transparent{% endif %}">
                             Chatbot Tư Vấn
                         </a>
                     </nav>
@@ -401,11 +401,11 @@
                    maxlength="600"
                    autocomplete="off"
                    placeholder="Hỏi về cây thủy sinh, giá, CO2..."
-                   class="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-full focus:outline-none focus:ring-2 focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E] focus:bg-white">
+                   class="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-none focus:outline-none focus:ring-2 focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E] focus:bg-white">
             <button type="submit"
                     data-chatbot-submit
                     aria-label="Gửi câu hỏi"
-                    class="w-9 h-9 rounded-full bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white flex items-center justify-center flex-shrink-0 transition cursor-pointer disabled:opacity-50">
+                    class="h-[38px] px-3.5 rounded-none bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white flex items-center justify-center flex-shrink-0 transition cursor-pointer disabled:opacity-50">
                 <i class="fa-solid fa-paper-plane text-xs" aria-hidden="true"></i>
             </button>
         </form>
