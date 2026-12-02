@@ -1,7 +1,7 @@
 {% extends 'shop/base.html' %}
 {% load static %}
 
-{% block title %}Trợ Lý AI & Chọn Cây Phù Hợp - AquaPlant{% endblock %}
+{% block title %}Chọn Cây & Phối Cảnh Bể Theo Góc Bàn - AquaPlant{% endblock %}
 {% block meta_description %}Quét ảnh góc bàn làm việc bằng AI để nhận gợi ý kích thước bể, loài cây thủy sinh phù hợp và xem phối cảnh ghép bể trực tiếp.{% endblock %}
 
 {% block content %}
@@ -12,7 +12,7 @@
             <span class="inline-block px-2.5 py-1 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] text-[11px] font-bold mb-2 uppercase">
                 Trợ Lý Thị Giác AI & Tư Vấn Sinh Thái
             </span>
-            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Trợ Lý Chọn Cây & Phối Cảnh Bể Theo Góc Bàn</h1>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Chọn Cây & Phối Cảnh Bể Theo Góc Bàn</h1>
             <p class="text-xs text-slate-600 mt-1">Chụp ảnh bàn làm việc để phân tích ánh sáng, kích thước, gợi ý bể + cây thật từ kho và vẽ phối cảnh đặt bể lên bàn.</p>
         </div>
 
@@ -46,7 +46,7 @@
                 <div class="font-bold flex items-center gap-1.5 mb-0.5">
                     <i class="fa-solid fa-key" aria-hidden="true"></i> Chưa gắn khóa API miễn phí trên máy chủ
                 </div>
-                <p>Giao diện AI đã sẵn sàng. Chủ shop chỉ cần thêm biến <span class="font-mono font-bold">GEMINI_API_KEY</span> (quét bàn miễn phí) và <span class="font-mono font-bold">AGNES_API_KEY</span> (ghép phối cảnh miễn phí, không cần thẻ) trên Render Dashboard.</p>
+                <p>Giao diện AI đã sẵn sàng. Chủ shop chỉ cần thêm biến <span class="font-mono font-bold">GEMINI_API_KEYS</span> (hoặc <span class="font-mono font-bold">GEMINI_API_KEY</span>) và <span class="font-mono font-bold">AGNES_API_KEY</span> trên Render Dashboard hoặc tệp <span class="font-mono font-bold">.env</span>.</p>
             </div>
             {% endif %}
 

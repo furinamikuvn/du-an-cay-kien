@@ -1,0 +1,138 @@
+{% extends 'shop/base.html' %}
+{% load static %}
+
+{% block title %}Chatbot Tư Vấn Thủy Sinh AI - AquaPlant{% endblock %}
+{% block meta_description %}Chatbot AI AquaPlant tư vấn chọn cây thủy sinh, báo giá, kiểm tra tồn kho, combo bố cục và chính sách giao hàng trực tiếp từ cơ sở dữ liệu cửa hàng.{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    <!-- HEADER BANNER -->
+    <div class="bg-white border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+            <span class="inline-block px-2.5 py-1 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] text-[11px] font-bold mb-2 uppercase">
+                Trợ Lý Tư Vấn Trực Tuyến · Dữ Liệu Kho Thực Tế
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Chatbot Tư Vấn Cây Thủy Sinh AquaPlant</h1>
+            <p class="text-xs text-slate-600 mt-1">
+                Đặt câu hỏi tự nhiên về loài cây phù hợp kích thước hồ, nhu cầu CO2, giá bán hiện tại, combo bố cục hoặc chính sách bảo hiểm sống 100%.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            <span class="px-3 py-1.5 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9]">
+                <i class="fa-solid fa-database mr-1" aria-hidden="true"></i> {{ active_product_count }} sản phẩm đang đồng bộ
+            </span>
+            <span class="px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-200">
+                <i class="fa-solid fa-gauge-high mr-1 text-[#3D6B4E]" aria-hidden="true"></i> Giới hạn {{ chatbot_max_tokens }} tokens/lượt
+            </span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- CỘT TRÁI: THÔNG TIN & GỢI Ý CÂU HỎI -->
+        <aside class="lg:col-span-4 space-y-4">
+            <div class="bg-white border border-slate-200 p-4 sm:p-5 space-y-3">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                    Câu Hỏi Gợi Ý Nhanh
+                </h2>
+                <p class="text-[11px] text-slate-600 leading-relaxed">
+                    Nhấn vào một câu hỏi mẫu bên dưới để gửi ngay cho Chatbot, hoặc tự nhập câu hỏi của bạn ở khung bên phải.
+                </p>
+                <div class="flex flex-col gap-2">
+                    {% for q in starter_questions %}
+                    <button type="button"
+                            data-chatbot-chip-external="{{ q }}"
+                            class="text-left px-3 py-2 text-xs font-semibold text-[#2F5C3E] bg-[#F5F8F5] hover:bg-[#EEF5F0] border border-[#DCECE0] transition cursor-pointer">
+                        <i class="fa-regular fa-comment-dots mr-1.5 text-[#3D6B4E]" aria-hidden="true"></i>{{ q }}
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bg-white border border-slate-200 p-4 sm:p-5 space-y-2.5 text-xs">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                    Cam Kết Tư Vấn Trung Thực
+                </h2>
+                <ul class="space-y-1.5 text-[11px] text-slate-600 leading-relaxed">
+                    <li><i class="fa-solid fa-check text-[#3D6B4E] mr-1.5" aria-hidden="true"></i> Chỉ gợi ý cây đang kinh doanh và giá thật trong CSDL.</li>
+                    <li><i class="fa-solid fa-check text-[#3D6B4E] mr-1.5" aria-hidden="true"></i> Có cơ chế xoay tua nhiều API key dự phòng khi quá tải.</li>
+                    <li><i class="fa-solid fa-check text-[#3D6B4E] mr-1.5" aria-hidden="true"></i> Không trả lời bịa đặt theo mẫu khi mất kết nối AI.</li>
+                </ul>
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+                    <a href="{% url 'faq' %}" class="text-[11px] font-bold text-[#2F5C3E] hover:underline">
+                        Xem mục Hỏi Đáp FAQ &rarr;
+                    </a>
+                    <a href="tel:{{ shop_hotline_tel }}" class="text-[11px] font-bold text-slate-700 hover:text-[#2F5C3E] hover:underline ml-auto">
+                        Hotline: {{ shop_hotline }}
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CỘT PHẢI: KHUNG CHATBOT CHÍNH -->
+        <section data-chatbot-root="page"
+                 aria-label="Khung trò chuyện Chatbot AquaPlant"
+                 class="lg:col-span-8 bg-white border border-slate-200 flex flex-col h-[560px] sm:h-[620px] shadow-sm">
+            <div class="bg-[#2F5C3E] text-white px-4 py-3 flex items-center justify-between gap-2 flex-shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
+                        <i class="fa-solid fa-robot text-base" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                        <div class="text-sm font-extrabold">Trợ Lý AI AquaPlant</div>
+                        <div class="text-[11px] text-white/85">
+                            {% if chatbot_configured %}
+                            Sẵn sàng tư vấn từ kho dữ liệu ({{ chatbot_key_count }} khóa API dự phòng)
+                            {% else %}
+                            Chưa gắn khóa GEMINI_API_KEYS / GEMINI_API_KEY trên máy chủ
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <button type="button"
+                        data-chatbot-clear
+                        class="px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold transition cursor-pointer">
+                    <i class="fa-solid fa-rotate-left mr-1" aria-hidden="true"></i> Làm mới hội thoại
+                </button>
+            </div>
+
+            {% if not chatbot_configured %}
+            <div class="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs flex-shrink-0">
+                <span class="font-bold"><i class="fa-solid fa-key mr-1" aria-hidden="true"></i> Lưu ý cấu hình:</span>
+                Chưa tìm thấy biến môi trường <span class="font-mono font-bold">GEMINI_API_KEYS</span> hoặc <span class="font-mono font-bold">GEMINI_API_KEY</span>.
+                Hệ thống sẽ báo lỗi trung thực thay vì trả lời mẫu cho tới khi bạn gắn API key.
+            </div>
+            {% endif %}
+
+            <div data-chatbot-messages class="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F8FAFC] text-xs">
+                <div data-chatbot-welcome class="bg-white border border-slate-200 p-4 space-y-2 max-w-2xl">
+                    <p class="font-extrabold text-slate-900 text-sm">Chào bạn! Mình có thể giúp gì cho bể thủy sinh của bạn hôm nay?</p>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Bạn có thể hỏi về kích thước bể, cây không cần CO2, cây trải thảm, giá bán hiện tại, combo bố cục hoặc cách dưỡng cây mới cắm hồ.
+                    </p>
+                </div>
+            </div>
+
+            <form data-chatbot-form
+                  data-api-url="{% url 'chatbot_api' %}"
+                  data-max-tokens="{{ chatbot_max_tokens }}"
+                  class="p-3 sm:p-4 bg-white border-t border-slate-200 flex items-center gap-2.5 flex-shrink-0">
+                {% csrf_token %}
+                <label for="aq-chatbot-page-input" class="sr-only">Nhập câu hỏi cho Chatbot AquaPlant</label>
+                <input id="aq-chatbot-page-input"
+                       data-chatbot-input
+                       type="text"
+                       maxlength="600"
+                       autocomplete="off"
+                       placeholder="Ví dụ: Bể 45cm ánh sáng vừa, không CO2 nên trồng cây gì?"
+                       class="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 text-xs bg-slate-50 border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#3D6B4E]/30 focus:border-[#3D6B4E] focus:bg-white">
+                <button type="submit"
+                        data-chatbot-submit
+                        class="min-h-[42px] px-4 sm:px-5 bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-xs font-bold flex items-center gap-1.5 flex-shrink-0 transition cursor-pointer disabled:opacity-50">
+                    <span>Gửi</span>
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                </button>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

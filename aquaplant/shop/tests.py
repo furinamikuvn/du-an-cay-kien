@@ -2681,3 +2681,107 @@ class AquaPlantShopTest(TestCase):
         self.assertNotIn('id="account-dropdown-menu"', store_html)
         self.assertNotIn("Quản Lý Admin", store_html)
         self.assertIn("Đăng nhập", store_html)
+
+    def test_32_chatbot_key_rotation_token_cap_and_ui(self):
+        """TC32: Đổi tên trang Chọn Cây, Chatbot thay FAQ, nút tròn nổi, xoay tua API key & giới hạn token"""
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from django.core.cache import cache as dj_cache
+        from django.test import override_settings
+        from shop.ai_assistant import build_chatbot_store_context, is_gemini_key_on_cooldown
+
+        # 1. Đổi tên tiêu đề trên /tro-ly-chon-cay/
+        assist_resp = self.client.get("/tro-ly-chon-cay/")
+        self.assertEqual(assist_resp.status_code, 200)
+        assist_html = assist_resp.content.decode("utf-8")
+        self.assertIn("Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
+        self.assertNotIn("Trợ Lý Chọn Cây & Phối Cảnh Bể Theo Góc Bàn", assist_html)
+
+        # 2. Thanh menu thay Hỏi Đáp FAQ -> Chatbot Tư Vấn & có nút tròn nổi + popup trên trang chủ
+        home_resp = self.client.get("/")
+        self.assertEqual(home_resp.status_code, 200)
+        home_html = home_resp.content.decode("utf-8")
+        self.assertIn("Chatbot Tư Vấn", home_html)
+        self.assertNotIn(">Hỏi Đáp FAQ<", home_html)
+        self.assertIn('id="aq-chatbot-fab"', home_html)
+        self.assertIn('id="aq-chatbot-popup"', home_html)
+        self.assertIn("/static/js/chatbot", home_html)
+
+        # 3. Trang /chatbot/ trả 200 OK và không vi phạm CSP inline
+        chat_page = self.client.get("/chatbot/")
+        self.assertEqual(chat_page.status_code, 200)
+        chat_html = chat_page.content.decode("utf-8")
+        self.assertIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+        self.assertNotIn('id="aq-chatbot-fab"', chat_html)
+        self.assertNotIn("<style", chat_html.lower())
+        self.assertNotIn("onclick=", chat_html.lower())
+
+        # 4. Không có API key -> trả 503 trung thực (TUYỆT ĐỐI không trả lời theo mẫu giả)
+        dj_cache.clear()
+        with override_settings(GEMINI_API_KEY="", GEMINI_API_KEYS=[]):
+            unconf_resp = self.client.post(
+                "/chatbot/api/",
+                data=json.dumps({"message": "Hồ 40cm trồng cây gì?"}),
+                content_type="application/json",
+            )
+            self.assertEqual(unconf_resp.status_code, 503)
+            unconf_json = unconf_resp.json()
+            self.assertFalse(unconf_json["success"])
+            self.assertEqual(unconf_json["error_code"], "not_configured")
+
+        # 5. Ngữ cảnh CSDL chứa đúng sản phẩm thật & Xoay tua Key (Key A dính 429 -> tự xoay Key B + giới hạn token)
+        dj_cache.clear()
+        store_ctx = build_chatbot_store_context()
+        self.assertIn(self.product.name, store_ctx)
+
+        captured_keys = []
+        captured_gen_cfgs = []
+
+        class FakeClient:
+            def __init__(self, api_key, **kwargs):
+                self._api_key = api_key
+                self.interactions = self
+
+            def create(self, **kwargs):
+                captured_keys.append(self._api_key)
+                captured_gen_cfgs.append(kwargs.get("generation_config"))
+                if self._api_key == "KEY_QUOTA_A":
+                    raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+                payload = {
+                    "reply": f"Bạn có thể chọn {self_prod_name} với giá ưu đãi.",
+                    "recommended_product_ids": [self_prod_id, 999999],
+                }
+                return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
+
+        self_prod_id = self.product.id
+        self_prod_name = self.product.name
+
+        with (
+            override_settings(
+                GEMINI_API_KEY="KEY_QUOTA_A",
+                GEMINI_API_KEYS=["KEY_QUOTA_A", "KEY_HEALTHY_B"],
+                GEMINI_CHAT_MAX_OUTPUT_TOKENS=384,
+            ),
+            patch("shop.ai_assistant.genai.Client", side_effect=FakeClient),
+        ):
+            ok_resp = self.client.post(
+                "/chatbot/api/",
+                data=json.dumps(
+                    {
+                        "message": "Cây nào không cần CO2?",
+                        "history": [{"role": "user", "content": "Xin chào"}],
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+            ok_json = ok_resp.json()
+            self.assertTrue(ok_json["success"])
+            self.assertEqual(captured_keys, ["KEY_QUOTA_A", "KEY_HEALTHY_B"])
+            self.assertTrue(is_gemini_key_on_cooldown("KEY_QUOTA_A"))
+            self.assertFalse(is_gemini_key_on_cooldown("KEY_HEALTHY_B"))
+            self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 384)
+            self.assertEqual(ok_json["max_output_tokens"], 384)
+            # Chỉ trả thẻ sản phẩm thật có trong DB (ID 999999 bị lọc bỏ)
+            self.assertEqual([p["id"] for p in ok_json["products"]], [self.product.id])

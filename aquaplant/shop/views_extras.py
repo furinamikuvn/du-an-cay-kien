@@ -29,12 +29,15 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .ai_assistant import (
+    ChatbotUnavailableError,
     GEMINI_CALL_ERRORS,
     analyze_desk_with_gemini,
     can_run_ai_action,
+    chat_with_gemini,
     finalize_ai_usage_log,
     get_active_image_provider_and_model,
     get_ai_quota_status,
+    get_gemini_api_keys,
     hash_ip,
     prepare_desk_image_bytes,
     render_tank_preview,
@@ -112,7 +115,7 @@ def plant_assistant_view(request):
         "light": light,
         "care": care,
         "position": position,
-        "ai_configured": bool(settings.GEMINI_API_KEY),
+        "ai_configured": bool(get_gemini_api_keys()),
         "ai_render_enabled": settings.AI_RENDER_ENABLED,
         "ai_render_configured": bool(img_provider),
         "ai_image_provider": img_provider or "",
@@ -779,6 +782,114 @@ def faq_view(request):
             "search_query": query,
         },
     )
+
+
+def chatbot_view(request):
+    """Trang Chatbot AI tư vấn thủy sinh sử dụng trực tiếp dữ liệu CSDL AquaPlant."""
+    starter_faqs = list(FAQ.objects.all().order_by("order_num", "id")[:4])
+    starter_questions = [
+        "Hồ 40cm không dùng CO2 nên trồng cây gì dễ sống?",
+        "Cửa hàng có cây tiền cảnh trải thảm nào giá rẻ?",
+        "Combo bố cục hồ 60cm có sẵn gồm những cây gì?",
+        "Phí ship và bảo hiểm dập nát cây như thế nào?",
+    ]
+    for fq in starter_faqs:
+        if fq.question and fq.question not in starter_questions:
+            starter_questions.append(fq.question)
+
+    active_product_count = Product.objects.filter(is_active=True).count()
+    return render(
+        request,
+        "shop/chatbot.html",
+        {
+            "starter_questions": starter_questions[:6],
+            "active_product_count": active_product_count,
+            "chatbot_configured": bool(get_gemini_api_keys()),
+            "chatbot_key_count": len(get_gemini_api_keys()),
+            "chatbot_max_tokens": getattr(settings, "GEMINI_CHAT_MAX_OUTPUT_TOKENS", 512),
+        },
+    )
+
+
+@require_POST
+def chatbot_api_view(request):
+    """API POST cho Chatbot AI: rate-limit, đọc CSDL, xoay tua key Gemini, giới hạn token."""
+    client_ip = get_client_ip(request)
+    rate_limit = getattr(settings, "AI_CHAT_RATE_LIMIT_PER_10MIN", 30)
+    if check_rate_limit("ai_chat", client_ip, limit=rate_limit):
+        return JsonResponse(
+            {
+                "success": False,
+                "error_code": "rate_limited",
+                "error": "Bạn đã gửi quá nhiều câu hỏi liên tiếp. Vui lòng đợi vài phút rồi thử lại nhé.",
+            },
+            status=429,
+        )
+
+    try:
+        payload = json.loads((request.body or b"{}").decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse(
+            {"success": False, "error_code": "bad_json", "error": "Dữ liệu gửi lên không hợp lệ."},
+            status=400,
+        )
+
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {"success": False, "error_code": "bad_payload", "error": "Dữ liệu yêu cầu không đúng định dạng."},
+            status=400,
+        )
+
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        return JsonResponse(
+            {"success": False, "error_code": "empty_message", "error": "Vui lòng nhập câu hỏi cần tư vấn."},
+            status=400,
+        )
+    if len(message) > 600:
+        return JsonResponse(
+            {
+                "success": False,
+                "error_code": "message_too_long",
+                "error": "Câu hỏi tối đa 600 ký tự để đảm bảo phản hồi nhanh.",
+            },
+            status=400,
+        )
+
+    history = payload.get("history")
+    if not isinstance(history, list):
+        history = []
+
+    record_rate_limit_hit("ai_chat", client_ip, window_seconds=600)
+
+    try:
+        result = chat_with_gemini(message=message, history=history)
+        return JsonResponse({"success": True, **result})
+    except ChatbotUnavailableError as exc:
+        status_map = {
+            "bad_request": 400,
+            "not_configured": 503,
+            "quota_exhausted": 429,
+            "provider_error": 503,
+        }
+        return JsonResponse(
+            {
+                "success": False,
+                "error_code": exc.code,
+                "error": exc.message,
+            },
+            status=status_map.get(exc.code, 503),
+        )
+    except GEMINI_CALL_ERRORS as exc:
+        logger.warning("Chatbot unexpected Gemini error: %s", exc)
+        return JsonResponse(
+            {
+                "success": False,
+                "error_code": "provider_error",
+                "error": "Kết nối tới Gemini API tạm gián đoạn. Vui lòng thử lại sau hoặc liên hệ Hotline.",
+            },
+            status=503,
+        )
 
 
 POLICIES_DATA = {
