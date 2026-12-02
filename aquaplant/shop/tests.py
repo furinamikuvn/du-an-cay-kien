@@ -2715,11 +2715,14 @@ class AquaPlantShopTest(TestCase):
         self.assertIn('<svg viewBox="0 0 64 64"', home_html)
         self.assertIn("/static/js/chatbot", home_html)
 
-        # 3. Trang /chatbot/ trả 200 OK, không lộ cấu hình kỹ thuật và không vi phạm CSP inline
+        # 3. Trang /chatbot/ trả 200 OK, đã xóa header banner, khung chat bên trái / gợi ý bên phải, không lộ env
         chat_page = self.client.get("/chatbot/")
         self.assertEqual(chat_page.status_code, 200)
         chat_html = chat_page.content.decode("utf-8")
-        self.assertIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+        self.assertNotIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+        self.assertIn("AquaPlant Support", chat_html)
+        self.assertIn("Câu Hỏi Gợi Ý Nhanh", chat_html)
+        self.assertLess(chat_html.index('data-chatbot-root="page"'), chat_html.index("Câu Hỏi Gợi Ý Nhanh"))
         self.assertNotIn("GEMINI_API_KEYS", chat_html)
         self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
         self.assertNotIn('id="aq-chatbot-fab"', chat_html)
