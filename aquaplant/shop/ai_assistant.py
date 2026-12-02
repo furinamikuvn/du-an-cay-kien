@@ -121,7 +121,7 @@ def select_ordered_gemini_keys() -> List[str]:
 
 
 def _is_key_level_error(exc: Exception) -> bool:
-    """Lỗi gắn trực tiếp với API key (quota/rate-limit/auth): cần cooldown và xoay sang key khác ngay."""
+    """Lỗi gắn trực tiếp với API key (quota/rate-limit/auth/invalid): cần cooldown và xoay key ngay."""
     status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
     if status in (401, 403, 429):
         return True
@@ -135,6 +135,7 @@ def _is_key_level_error(exc: Exception) -> bool:
         "401",
         "403",
         "api key",
+        "api_key_invalid",
         "permission_denied",
         "unauthenticated",
     )
@@ -142,16 +143,8 @@ def _is_key_level_error(exc: Exception) -> bool:
 
 
 def _is_key_rotation_error(exc: Exception, has_multiple_keys: bool = True) -> bool:
-    """Nhận diện lỗi cần xoay key: luôn xoay nếu lỗi quota/auth, hoặc khi có nhiều key và gặp 503/timeout."""
-    if _is_key_level_error(exc):
-        return True
-    if not has_multiple_keys:
-        return False
-    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
-    if status in (500, 502, 503, 504):
-        return True
-    msg = str(exc or "").lower()
-    return any(kw in msg for kw in ("503", "unavailable", "overloaded", "timeout", "timed out"))
+    """Chỉ xoay key ngay lập tức khi lỗi thuộc về chính API key (quota/auth/key hỏng)."""
+    return _is_key_level_error(exc)
 
 
 # ------------------------------------------------------------------------------
@@ -1268,12 +1261,15 @@ def chat_with_gemini(message: str, history: Optional[List[dict]] = None) -> dict
 
     models_to_try = []
     for candidate in (
-        getattr(settings, "GEMINI_CHAT_MODEL", "gemini-3.8-flash"),
-        getattr(settings, "GEMINI_CHAT_FALLBACK_MODEL", "gemini-4-hydrogen"),
+        getattr(settings, "GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite"),
+        getattr(settings, "GEMINI_CHAT_FALLBACK_MODEL", "gemini-3.8-flash"),
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash",
     ):
         m = (candidate or "").strip()
         if m and m not in models_to_try:
             models_to_try.append(m)
+    models_to_try = models_to_try[:4]
 
     max_tokens = int(getattr(settings, "GEMINI_CHAT_MAX_OUTPUT_TOKENS", 512) or 512)
     call_timeout = float(getattr(settings, "GEMINI_CHAT_TIMEOUT", 15) or 15)

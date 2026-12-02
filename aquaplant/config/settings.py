@@ -292,8 +292,8 @@ GEMINI_VISION_THINKING_LEVEL = os.environ.get("GEMINI_VISION_THINKING_LEVEL", "l
 GEMINI_VISION_TIMEOUT = float(os.environ.get("GEMINI_VISION_TIMEOUT", "14"))
 GEMINI_IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
 
-GEMINI_CHAT_MODEL = os.environ.get("GEMINI_CHAT_MODEL", "gemini-3.8-flash").strip()
-GEMINI_CHAT_FALLBACK_MODEL = os.environ.get("GEMINI_CHAT_FALLBACK_MODEL", "gemini-4-hydrogen").strip()
+GEMINI_CHAT_MODEL = os.environ.get("GEMINI_CHAT_MODEL", "gemini-3.5-flash-lite").strip()
+GEMINI_CHAT_FALLBACK_MODEL = os.environ.get("GEMINI_CHAT_FALLBACK_MODEL", "gemini-3.8-flash").strip()
 GEMINI_CHAT_MAX_OUTPUT_TOKENS = _env_clamped_int("GEMINI_CHAT_MAX_OUTPUT_TOKENS", 512, 128, 1024)
 GEMINI_CHAT_TIMEOUT = _env_clamped_int("GEMINI_CHAT_TIMEOUT", 15, 5, 60)
 GEMINI_KEY_COOLDOWN_SECONDS = _env_clamped_int("GEMINI_KEY_COOLDOWN_SECONDS", 90, 15, 3600)

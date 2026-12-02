@@ -2716,18 +2716,24 @@ class AquaPlantShopTest(TestCase):
         self.assertIn("/static/js/chatbot", home_html)
 
         # 3. Trang /chatbot/ trả 200 OK, đã xóa header banner, khung chat bên trái / gợi ý bên phải, không lộ env
-        chat_page = self.client.get("/chatbot/")
-        self.assertEqual(chat_page.status_code, 200)
-        chat_html = chat_page.content.decode("utf-8")
-        self.assertNotIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
-        self.assertIn("AquaPlant Support", chat_html)
-        self.assertIn("Câu Hỏi Gợi Ý Nhanh", chat_html)
-        self.assertLess(chat_html.index('data-chatbot-root="page"'), chat_html.index("Câu Hỏi Gợi Ý Nhanh"))
-        self.assertNotIn("GEMINI_API_KEYS", chat_html)
-        self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
-        self.assertNotIn('id="aq-chatbot-fab"', chat_html)
-        self.assertNotIn("<style", chat_html.lower())
-        self.assertNotIn("onclick=", chat_html.lower())
+        with override_settings(GEMINI_API_KEY="", GEMINI_API_KEYS=[]):
+            chat_page = self.client.get("/chatbot/")
+            self.assertEqual(chat_page.status_code, 200)
+            chat_html = chat_page.content.decode("utf-8")
+            self.assertNotIn("Chatbot Tư Vấn Cây Thủy Sinh AquaPlant", chat_html)
+            self.assertIn("AquaPlant Support", chat_html)
+            self.assertIn("Câu Hỏi Gợi Ý Nhanh", chat_html)
+            self.assertLess(chat_html.index('data-chatbot-root="page"'), chat_html.index("Câu Hỏi Gợi Ý Nhanh"))
+            self.assertNotIn("GEMINI_API_KEYS", chat_html)
+            self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
+            self.assertNotIn('id="aq-chatbot-fab"', chat_html)
+            self.assertNotIn("<style", chat_html.lower())
+            self.assertNotIn("onclick=", chat_html.lower())
+
+        with override_settings(GEMINI_API_KEYS=["key-active-1"]):
+            chat_ready = self.client.get("/chatbot/")
+            self.assertEqual(chat_ready.status_code, 200)
+            self.assertIn("Sẵn sàng tư vấn từ dữ liệu cửa hàng", chat_ready.content.decode("utf-8"))
 
         # 4. Không có API key -> trả 503 thân thiện (không lộ tên biến env & không trả lời mẫu giả)
         dj_cache.clear()
@@ -2797,5 +2803,40 @@ class AquaPlantShopTest(TestCase):
             self.assertFalse(is_gemini_key_on_cooldown("KEY_HEALTHY_B"))
             self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 384)
             self.assertEqual(ok_json["max_output_tokens"], 384)
+            # 5b. Khi model 1 gặp 503 high demand nhưng cùng key đó có model dự phòng -> thử tiếp trên chính key đó
+            dj_cache.clear()
+            captured_503 = []
+
+            class Fake503FallbackClient:
+                def __init__(self, api_key, **kwargs):
+                    self._api_key = api_key
+                    self.interactions = self
+
+                def create(self, **kwargs):
+                    captured_503.append((self._api_key, kwargs.get("model")))
+                    if kwargs.get("model") == "gemini-3.5-flash-lite":
+                        raise RuntimeError("503 service_unavailable: high demand")
+                    payload = {
+                        "reply": "Đã tự chuyển model dự phòng thành công.",
+                        "recommended_product_ids": [self_prod_id],
+                    }
+                    return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
+
+            with (
+                override_settings(
+                    GEMINI_API_KEY="KEY_OK_A",
+                    GEMINI_API_KEYS=["KEY_OK_A", "KEY_OK_B"],
+                ),
+                patch("shop.ai_assistant.genai.Client", side_effect=Fake503FallbackClient),
+            ):
+                resp_503 = self.client.post(
+                    "/chatbot/api/",
+                    data=json.dumps({"message": "Tư vấn giúp mình"}),
+                    content_type="application/json",
+                )
+                self.assertEqual(resp_503.status_code, 200)
+                self.assertEqual(captured_503[0][0], captured_503[1][0])
+                self.assertFalse(is_gemini_key_on_cooldown(captured_503[0][0]))
+
             # Chỉ trả thẻ sản phẩm thật có trong DB (ID 999999 bị lọc bỏ)
             self.assertEqual([p["id"] for p in ok_json["products"]], [self.product.id])
