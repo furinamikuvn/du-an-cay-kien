@@ -32,13 +32,35 @@ urlpatterns = [
     path("remove-from-cart/<str:item_key>/", views.remove_from_cart_view, name="remove_from_cart"),
     path("apply-coupon/", views.apply_coupon_view, name="apply_coupon"),
     path("remove-coupon/", views.remove_coupon_view, name="remove_coupon"),
-    # 4. Đặt hàng & Tra cứu vận đơn
+    # 4. Đặt hàng, Thanh toán VietQR tự động, Tra cứu vận đơn & API GHN
     path("checkout/", views.checkout_view, name="checkout"),
+    path("thanh-toan-vietqr/<str:order_code>/", views.vietqr_payment_view, name="vietqr_payment"),
+    path("don-hang/thanh-cong/<str:order_code>/", views.order_success_view, name="order_success_detail"),
+    path(
+        "api/orders/<str:order_code>/payment-status/", views.order_payment_status_api, name="order_payment_status_api"
+    ),
+    path(
+        "api/orders/<str:order_code>/simulate-vietqr/",
+        views.simulate_vietqr_payment_view,
+        name="simulate_vietqr_payment",
+    ),
+    path("api/webhooks/vietqr/", views.vietqr_webhook_view, name="vietqr_webhook"),
+    path("api/shipping/ghn/provinces/", views.ghn_provinces_api, name="ghn_provinces_api"),
+    path("api/shipping/ghn/districts/", views.ghn_districts_api, name="ghn_districts_api"),
+    path("api/shipping/ghn/wards/", views.ghn_wards_api, name="ghn_wards_api"),
+    path("api/shipping/ghn/fee/", views.ghn_fee_api, name="ghn_fee_api"),
+    path("api/webhooks/shipping/ghn/", views.ghn_webhook_view, name="ghn_webhook"),
     path("tra-cuu-don-hang/", views.order_tracking_view, name="order_tracking"),
     # 5. Quản trị kho vận FIFO & In phiếu đóng gói (Staff / Admin)
     path("staff/dashboard/", views_extras.staff_dashboard_view, name="staff_dashboard"),
     path("staff/order/<int:order_id>/update-status/", views_extras.update_order_status, name="update_order_status"),
     path("staff/order/<int:order_id>/print-slip/", views_extras.print_packing_slip_view, name="print_packing_slip"),
+    path(
+        "staff/order/<int:order_id>/simulate-payment/",
+        views_extras.staff_simulate_payment_view,
+        name="staff_simulate_payment",
+    ),
+    path("staff/order/<int:order_id>/dispatch-ghn/", views_extras.staff_dispatch_ghn_view, name="staff_dispatch_ghn"),
     # 6. Tài khoản người dùng & đơn hàng cá nhân
     path("dang-ky/", views.register_view, name="register"),
     path("dang-nhap/", views.login_view, name="login"),

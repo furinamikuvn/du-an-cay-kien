@@ -312,6 +312,247 @@
         syncCards();
     }
 
+    function getCsrfToken() {
+        const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        if (match) return decodeURIComponent(match[1]);
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : '';
+    }
+
+    // 12. Checkout GHN dynamic shipping selector & fee calculator (checkout.html)
+    function initCheckoutShipping() {
+        const fs = document.getElementById('checkout-shipping-fieldset');
+        if (!fs) return;
+
+        const radios = fs.querySelectorAll('input[name="shipping_provider"]');
+        const locBox = document.getElementById('ghn-location-box');
+        const provSel = document.getElementById('ghn-province-select');
+        const distSel = document.getElementById('ghn-district-select');
+        const wardSel = document.getElementById('ghn-ward-select');
+        const feeStatus = document.getElementById('ghn-fee-status');
+        const shipLabel = document.getElementById('checkout-shipping-label');
+        const shipFeeEl = document.getElementById('checkout-shipping-fee');
+        const grandTotalEl = document.getElementById('checkout-grand-total');
+
+        const subtotal = parseInt(fs.dataset.subtotal || '0', 10) || 0;
+        const discount = parseInt(fs.dataset.discount || '0', 10) || 0;
+        let currentFee = 0;
+
+        function updateTotals(fee, isGhn) {
+            currentFee = fee || 0;
+            const total = Math.max(0, subtotal - discount + currentFee);
+            if (shipLabel) {
+                shipLabel.textContent = isGhn ? 'Phí Giao Hàng Nhanh (GHN):' : 'Phí vận chuyển tiêu chuẩn:';
+            }
+            if (shipFeeEl) {
+                shipFeeEl.textContent = currentFee > 0 ? currentFee + '₫' : '0₫ (Miễn phí)';
+            }
+            if (grandTotalEl) {
+                grandTotalEl.textContent = total + '₫';
+            }
+        }
+
+        function syncShippingUI() {
+            let selected = 'internal';
+            radios.forEach(function (radio) {
+                if (radio.checked) selected = radio.value;
+                const card = radio.closest('[data-shipping-card]');
+                if (!card) return;
+                const title = card.querySelector('[data-shipping-title]');
+                if (radio.checked) {
+                    card.classList.remove('bg-white', 'border-slate-200', 'hover:border-[#3D6B4E]');
+                    card.classList.add('bg-[#EEF5F0]', 'border-[#3D6B4E]');
+                    if (title) {
+                        title.classList.remove('text-slate-800');
+                        title.classList.add('text-[#2F5C3E]');
+                    }
+                } else {
+                    card.classList.remove('bg-[#EEF5F0]', 'border-[#3D6B4E]');
+                    card.classList.add('bg-white', 'border-slate-200', 'hover:border-[#3D6B4E]');
+                    if (title) {
+                        title.classList.remove('text-[#2F5C3E]');
+                        title.classList.add('text-slate-800');
+                    }
+                }
+            });
+
+            if (selected === 'ghn') {
+                if (locBox) locBox.classList.remove('hidden');
+                if (distSel && distSel.value) {
+                    refreshFee();
+                } else {
+                    updateTotals(0, true);
+                }
+            } else {
+                if (locBox) locBox.classList.add('hidden');
+                updateTotals(0, false);
+            }
+        }
+
+        function refreshFee() {
+            if (!distSel || !distSel.value) return;
+            const url = new URL(fs.dataset.feeUrl, window.location.origin);
+            url.searchParams.set('district_id', distSel.value);
+            if (wardSel && wardSel.value) url.searchParams.set('ward_code', wardSel.value);
+            if (feeStatus) feeStatus.textContent = 'Đang tính cước Giao Hàng Nhanh...';
+            fetch(url.toString())
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.success) {
+                        const fee = parseInt(res.fee || 0, 10) || 0;
+                        updateTotals(fee, true);
+                        if (feeStatus) {
+                            feeStatus.textContent = res.is_live
+                                ? 'Cước GHN thực tế: ' + fee + '₫'
+                                : 'Cước GHN ước tính: ' + fee + '₫';
+                        }
+                    }
+                })
+                .catch(function () {
+                    if (feeStatus) feeStatus.textContent = 'Không lấy được cước GHN lúc này.';
+                });
+        }
+
+        if (provSel && distSel) {
+            provSel.addEventListener('change', function () {
+                distSel.innerHTML = '<option value="">-- Đang tải Quận/Huyện --</option>';
+                if (wardSel) wardSel.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                updateTotals(0, true);
+                if (!provSel.value) return;
+                const url = new URL(fs.dataset.districtsUrl, window.location.origin);
+                url.searchParams.set('province_id', provSel.value);
+                fetch(url.toString())
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        distSel.innerHTML = '<option value="">-- Chọn Quận/Huyện --</option>';
+                        ((res && res.data) || []).forEach(function (d) {
+                            const opt = document.createElement('option');
+                            opt.value = d.DistrictID;
+                            opt.textContent = d.DistrictName;
+                            distSel.appendChild(opt);
+                        });
+                    });
+            });
+
+            distSel.addEventListener('change', function () {
+                if (wardSel) wardSel.innerHTML = '<option value="">-- Đang tải Phường/Xã --</option>';
+                if (!distSel.value) return;
+                const url = new URL(fs.dataset.wardsUrl, window.location.origin);
+                url.searchParams.set('district_id', distSel.value);
+                fetch(url.toString())
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (!wardSel) return;
+                        wardSel.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                        ((res && res.data) || []).forEach(function (w) {
+                            const opt = document.createElement('option');
+                            opt.value = w.WardCode;
+                            opt.textContent = w.WardName;
+                            wardSel.appendChild(opt);
+                        });
+                        if (wardSel.options.length > 1) {
+                            wardSel.selectedIndex = 1;
+                        }
+                        refreshFee();
+                    });
+            });
+
+            if (wardSel) {
+                wardSel.addEventListener('change', refreshFee);
+            }
+        }
+
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', syncShippingUI);
+        });
+        syncShippingUI();
+    }
+
+    // 13. VietQR live payment polling & auto-redirect (vietqr_payment.html)
+    function initVietQRPaymentPoller() {
+        const root = document.getElementById('vietqr-payment-root');
+        if (!root) return;
+
+        const statusUrl = root.dataset.statusUrl;
+        const successUrl = root.dataset.successUrl;
+        const simulateUrl = root.dataset.simulateUrl;
+        const banner = document.getElementById('vietqr-status-banner');
+        const dot = document.getElementById('vietqr-status-dot');
+        const title = document.getElementById('vietqr-status-title');
+        const desc = document.getElementById('vietqr-status-desc');
+        const checkBtn = document.getElementById('vietqr-check-now-btn');
+        const simBtn = document.getElementById('vietqr-simulate-btn');
+
+        let timerId = null;
+        let redirected = false;
+
+        function handlePaid(targetUrl) {
+            if (redirected) return;
+            redirected = true;
+            if (timerId) clearInterval(timerId);
+            if (banner) {
+                banner.classList.remove('bg-amber-50', 'border-amber-300', 'text-amber-950');
+                banner.classList.add('bg-[#EEF5F0]', 'border-[#3D6B4E]', 'text-[#2F5C3E]');
+            }
+            if (dot) {
+                dot.classList.remove('bg-amber-500', 'animate-pulse');
+                dot.classList.add('bg-[#3D6B4E]');
+            }
+            if (title) title.textContent = 'Thanh toán VietQR thành công!';
+            if (desc) desc.textContent = 'Hệ thống đã xác nhận nhận đủ tiền. Đang chuyển sang trang xác nhận đơn hàng...';
+            setTimeout(function () {
+                window.location.href = targetUrl || successUrl;
+            }, 1300);
+        }
+
+        function pollStatus() {
+            if (!statusUrl || redirected) return;
+            fetch(statusUrl, { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data && data.payment_status === 'paid') {
+                        handlePaid(data.success_url || successUrl);
+                    }
+                })
+                .catch(function () {});
+        }
+
+        if (checkBtn) {
+            checkBtn.addEventListener('click', pollStatus);
+        }
+
+        if (simBtn && simulateUrl) {
+            simBtn.addEventListener('click', function () {
+                simBtn.disabled = true;
+                simBtn.textContent = 'Đang đối soát Webhook...';
+                fetch(simulateUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRFToken': getCsrfToken(),
+                        'Content-Type': 'application/json',
+                    },
+                    body: '{}',
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data && data.success) {
+                            handlePaid(data.success_url || successUrl);
+                        } else {
+                            simBtn.disabled = false;
+                            simBtn.textContent = 'Mô Phỏng Đã Chuyển Khoản';
+                        }
+                    })
+                    .catch(function () {
+                        simBtn.disabled = false;
+                        simBtn.textContent = 'Mô Phỏng Đã Chuyển Khoản';
+                    });
+            });
+        }
+
+        timerId = setInterval(pollStatus, 3000);
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initAccountDropdown();
         initSubnavScrollHint();
@@ -323,5 +564,7 @@
         initPrintActions();
         initCopyButtons();
         initPaymentMethodSelector();
+        initCheckoutShipping();
+        initVietQRPaymentPoller();
     });
 })();

@@ -106,6 +106,14 @@ class CheckoutForm(forms.Form):
         initial="cod",
         label="Phương thức thanh toán",
     )
+    shipping_provider = forms.ChoiceField(
+        choices=Order.SHIPPING_PROVIDER_CHOICES,
+        required=False,
+        initial="internal",
+        label="Đơn vị vận chuyển",
+    )
+    ghn_district_id = forms.IntegerField(required=False, min_value=1, label="Mã Quận/Huyện GHN")
+    ghn_ward_code = forms.CharField(max_length=30, required=False, label="Mã Phường/Xã GHN")
 
     def clean_email(self):
         return (self.cleaned_data.get("email") or "").strip().lower()
@@ -125,6 +133,13 @@ class CheckoutForm(forms.Form):
         if method not in valid_methods:
             return "cod"
         return method
+
+    def clean_shipping_provider(self):
+        provider = (self.cleaned_data.get("shipping_provider") or "internal").strip().lower()
+        valid_providers = {choice[0] for choice in Order.SHIPPING_PROVIDER_CHOICES}
+        if provider not in valid_providers:
+            return "internal"
+        return provider
 
 
 # ------------------------------------------------------------------------------

@@ -105,10 +105,22 @@
                 <div class="sm:text-right">
                     <p><strong>Tổng tiền:</strong> <span class="text-rose-700 font-mono font-bold text-sm">{{ order.total_amount|floatformat:0 }}₫</span></p>
                     <p class="mt-1 text-slate-600">Hình thức: <strong>{{ order.get_payment_method_display }}</strong></p>
+                    <p class="mt-1 text-slate-600">
+                        Thanh toán:
+                        {% if order.payment_status == 'paid' %}
+                        <span class="px-1.5 py-0.5 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] font-bold text-[10px]">Đã thanh toán</span>
+                        {% else %}
+                        <span class="font-semibold text-amber-800">{{ order.get_payment_status_display }}</span>
+                        {% endif %}
+                    </p>
+                    <p class="mt-1 text-slate-600">
+                        Vận chuyển: <strong>{{ order.get_shipping_provider_display }}</strong>
+                        {% if order.shipping_tracking_code %}<span class="font-mono text-[#2F5C3E] font-bold">({{ order.shipping_tracking_code }})</span>{% endif %}
+                    </p>
                 </div>
             </div>
 
-            {% if order.is_owner and order.payment_method == 'vietqr' and order.status == 'pending' and order.vietqr_image_url %}
+            {% if order.is_owner and order.payment_method == 'vietqr' and order.payment_status != 'paid' and order.status == 'pending' and order.vietqr_image_url %}
             <div class="p-3.5 bg-[#F5F8F5] border border-[#C5DEC9] flex flex-col sm:flex-row items-center gap-4 text-xs">
                 <img src="{{ order.vietqr_image_url }}" alt="Mã VietQR đơn {{ order.order_code }}" width="128" height="128" loading="lazy" class="w-32 h-32 object-contain border border-slate-200 bg-white p-1 flex-shrink-0">
                 <div class="space-y-1.5 text-left">

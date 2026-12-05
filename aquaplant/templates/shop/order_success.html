@@ -13,10 +13,18 @@
 
     <div>
         <h1 class="text-xl sm:text-2xl font-bold text-slate-900">
-            Đặt Hàng Thành Công!
+            {% if order.payment_status == 'paid' %}
+                Thanh Toán &amp; Đặt Hàng Thành Công!
+            {% else %}
+                Đặt Hàng Thành Công!
+            {% endif %}
         </h1>
         <p class="text-xs text-slate-600 mt-1">
-            Cảm ơn bạn đã tin tưởng mua cây cảnh tại AquaPlant. Đơn hàng của bạn đã được ghi nhận và trừ kho FIFO tự động.
+            {% if order.payment_status == 'paid' %}
+                Hệ thống đã đối soát thanh toán VietQR tự động, xác nhận đơn hàng và trừ kho FIFO.
+            {% else %}
+                Cảm ơn bạn đã tin tưởng mua cây cảnh tại AquaPlant. Đơn hàng của bạn đã được ghi nhận và trừ kho FIFO tự động.
+            {% endif %}
         </p>
     </div>
 
@@ -54,13 +62,33 @@
             <span class="text-slate-600">Phương thức:</span>
             <span class="font-bold text-[#2F5C3E]">{{ order.get_payment_method_display }}</span>
         </div>
+        <div class="flex justify-between items-center">
+            <span class="text-slate-600">Trạng thái thanh toán:</span>
+            {% if order.payment_status == 'paid' %}
+            <span class="px-2 py-0.5 bg-white text-[#2F5C3E] border border-[#3D6B4E] font-bold">Đã thanh toán{% if order.payment_reference %} ({{ order.payment_reference }}){% endif %}</span>
+            {% else %}
+            <span class="font-bold text-amber-800">{{ order.get_payment_status_display }}</span>
+            {% endif %}
+        </div>
+        <div class="flex justify-between items-center">
+            <span class="text-slate-600">Đơn vị vận chuyển:</span>
+            <span class="font-bold text-slate-800">
+                {{ order.get_shipping_provider_display }}{% if order.shipping_tracking_code %} ({{ order.shipping_tracking_code }}){% endif %}
+            </span>
+        </div>
+        {% if order.shipping_fee > 0 %}
+        <div class="flex justify-between items-center">
+            <span class="text-slate-600">Phí vận chuyển:</span>
+            <span class="font-mono font-bold text-slate-800">{{ order.shipping_fee|floatformat:0 }}₫</span>
+        </div>
+        {% endif %}
         <div class="flex justify-between items-center pt-2 border-t border-[#C5DEC9] font-bold text-sm">
             <span class="text-slate-800">Tổng thanh toán:</span>
             <span class="text-rose-700 font-mono font-black text-base">{{ order.total_amount|floatformat:0 }}₫</span>
         </div>
     </div>
 
-    {% if order.payment_method == 'vietqr' and order.vietqr_image_url %}
+    {% if order.payment_method == 'vietqr' and order.payment_status != 'paid' and order.vietqr_image_url %}
     <!-- Khối Quét Mã VietQR Thuần (Ẩn STK & Tên người nhận, chỉ quét kiểm thử) -->
     <div class="p-5 bg-slate-50 border border-[#C5DEC9] text-left space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">

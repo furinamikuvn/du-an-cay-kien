@@ -2986,3 +2986,290 @@ class AquaPlantShopTest(TestCase):
             )
             self.assertEqual(proxy_resp.status_code, 200)
             self.assertEqual(captured_http_opts[0].base_url, "https://aquaplant-gemini-proxy.vercel.app")
+
+    def test_33_cloudinary_media_storage(self):
+        """TC33: Lưu trữ ảnh Cloudinary Object Storage & đọc ảnh LayoutPreset tương thích ngược"""
+        from io import BytesIO
+        from unittest.mock import patch
+        from PIL import Image
+        from django.core.files.base import ContentFile
+        from shop.storage import CloudinaryMediaStorage
+
+        storage = CloudinaryMediaStorage()
+        # 1. File cục bộ sẵn có vẫn trỏ MEDIA_URL bình thường
+        self.assertEqual(storage.url("layout_presets/iwagumi.webp"), "/media/layout_presets/iwagumi.webp")
+
+        # 2. Upload, URL, open và delete trên Cloudinary
+        buf = BytesIO()
+        Image.new("RGB", (32, 32), color=(40, 120, 60)).save(buf, format="PNG")
+        img_bytes = buf.getvalue()
+
+        called_urls = []
+
+        class FakeCloudResp:
+            def __init__(self, payload=None, content=b""):
+                self._payload = payload or {}
+                self.content = content
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self._payload
+
+        def fake_post(url, data=None, files=None, timeout=15):
+            called_urls.append((url, data))
+            if url.endswith("/image/upload"):
+                return FakeCloudResp(
+                    {
+                        "public_id": f"aquaplant/{data['public_id']}",
+                        "version": 1764940000,
+                        "format": "webp",
+                    }
+                )
+            return FakeCloudResp({"result": "ok"})
+
+        def fake_get(url, timeout=15):
+            called_urls.append((url, None))
+            return FakeCloudResp(content=img_bytes)
+
+        with (
+            override_settings(
+                CLOUDINARY_URL="cloudinary://123456:mysecret@mycloud",
+                CLOUDINARY_FOLDER="aquaplant",
+            ),
+            patch("shop.storage.requests.post", side_effect=fake_post),
+            patch("shop.storage.requests.get", side_effect=fake_get),
+        ):
+            stored_name = storage._save("products/gallery/test.png", ContentFile(img_bytes))
+            self.assertTrue(stored_name.startswith("cld/v1764940000/aquaplant/"))
+            self.assertLessEqual(len(stored_name), 95)
+            cloud_url = storage.url(stored_name)
+            self.assertTrue(cloud_url.startswith("https://res.cloudinary.com/mycloud/image/upload/v1764940000/"))
+            opened = storage._open(stored_name)
+            self.assertEqual(opened.read(), img_bytes)
+            storage.delete(stored_name)
+            self.assertTrue(any(u.endswith("/image/destroy") for u, _ in called_urls))
+
+        # 3. LayoutPreset.get_local_image_bytes đọc qua self.image.open('rb') khi lưu trên cloud
+        preset = LayoutPreset.objects.create(
+            name="Test Cloud Preset",
+            tank_size="60 x 40 x 40 cm",
+            tank_width_cm=60,
+            style="Iwagumi",
+            description="Test",
+            total_price=Decimal("200000"),
+            image="cld/v1764940000/aquaplant/sample.webp",
+        )
+        with patch.object(preset.image, "open", return_value=BytesIO(img_bytes)):
+            jpeg_bytes = preset.get_local_image_bytes()
+            self.assertIsNotNone(jpeg_bytes)
+            self.assertTrue(jpeg_bytes.startswith(b"\xff\xd8"))
+
+    def test_34_vietqr_waiting_webhook_sepay_casso_and_redirect(self):
+        """TC34: Trang chờ VietQR tự kiểm tra trạng thái, Webhook SePay/Casso đối soát & tự chuyển trang thành công"""
+        import json
+        from shop.models import PaymentTransaction
+
+        self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 2})
+        with override_settings(
+            VIETQR_BANK_ID="MB",
+            VIETQR_ACCOUNT_NO="0123456789",
+            VIETQR_TEMPLATE="qr_only",
+            VIETQR_WEBHOOK_SECRET="whsec_test_123",
+            VIETQR_ALLOW_DEMO_SIMULATE=True,
+        ):
+            chk_resp = self.client.post(
+                "/checkout/",
+                {
+                    "customer_name": "Khách VietQR Auto",
+                    "email": "",
+                    "phone": "0908887776",
+                    "shipping_address": "12 Nguyễn Huệ, Q.1, TP.HCM",
+                    "payment_method": "vietqr",
+                },
+            )
+            self.assertEqual(chk_resp.status_code, 200)
+            self.assertContains(chk_resp, "Đang chờ thanh toán chuyển khoản VietQR")
+            order = Order.objects.get(phone="0908887776")
+            self.assertEqual(order.payment_status, "unpaid")
+            self.assertEqual(order.status, "pending")
+
+            # Phiên khác bị chặn 403 trên API kiểm tra trạng thái
+            stranger_client = Client()
+            self.assertEqual(stranger_client.get(f"/api/orders/{order.order_code}/payment-status/").status_code, 403)
+
+            # Polling ban đầu trả về unpaid
+            poll_1 = self.client.get(f"/api/orders/{order.order_code}/payment-status/")
+            self.assertEqual(poll_1.status_code, 200)
+            self.assertEqual(poll_1.json()["payment_status"], "unpaid")
+
+            # Webhook sai secret bị 401
+            bad_wh = stranger_client.post(
+                "/api/webhooks/vietqr/",
+                data=json.dumps({"id": 1, "transferAmount": 1000}),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Apikey wrong_secret",
+            )
+            self.assertEqual(bad_wh.status_code, 401)
+
+            # Webhook SePay hợp lệ đối soát đủ tiền -> paid + confirmed
+            sepay_payload = {
+                "id": 92704,
+                "gateway": "MBBank",
+                "transferType": "in",
+                "transferAmount": int(order.total_amount),
+                "content": f"AQUAPLANT {order.order_code}",
+            }
+            ok_wh = stranger_client.post(
+                "/api/webhooks/vietqr/",
+                data=json.dumps(sepay_payload),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Apikey whsec_test_123",
+            )
+            self.assertEqual(ok_wh.status_code, 200)
+            self.assertEqual(ok_wh.json()["matched"], 1)
+
+            # Gửi trùng cùng mã giao dịch không bị cộng trùng
+            dup_wh = stranger_client.post(
+                "/api/webhooks/vietqr/",
+                data=json.dumps(sepay_payload),
+                content_type="application/json",
+                HTTP_AUTHORIZATION="Apikey whsec_test_123",
+            )
+            self.assertEqual(dup_wh.status_code, 200)
+            self.assertEqual(dup_wh.json()["processed"], 0)
+
+            order.refresh_from_db()
+            self.assertEqual(order.payment_status, "paid")
+            self.assertEqual(order.status, "confirmed")
+            self.assertEqual(order.paid_amount, order.total_amount)
+            self.assertEqual(PaymentTransaction.objects.filter(order=order).count(), 1)
+
+            # Polling chuyển sang paid, trang chờ tự redirect sang trang thành công
+            poll_2 = self.client.get(f"/api/orders/{order.order_code}/payment-status/")
+            self.assertEqual(poll_2.json()["payment_status"], "paid")
+            wait_page = self.client.get(f"/thanh-toan-vietqr/{order.order_code}/")
+            self.assertEqual(wait_page.status_code, 302)
+            succ_page = self.client.get(f"/don-hang/thanh-cong/{order.order_code}/")
+            self.assertEqual(succ_page.status_code, 200)
+            self.assertContains(succ_page, "Thanh Toán &amp; Đặt Hàng Thành Công!")
+
+            # Kiểm tra thêm Casso payload (mã đơn không dấu gạch ngang) + nút mô phỏng
+            self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
+            self.client.post(
+                "/checkout/",
+                {
+                    "customer_name": "Khách Casso",
+                    "email": "",
+                    "phone": "0907776665",
+                    "shipping_address": "45 Lê Duẩn, Q.1, TP.HCM",
+                    "payment_method": "vietqr",
+                },
+            )
+            order_casso = Order.objects.get(phone="0907776665")
+            compact_code = order_casso.order_code.replace("-", "")
+            casso_resp = stranger_client.post(
+                "/api/webhooks/vietqr/",
+                data=json.dumps(
+                    {
+                        "error": 0,
+                        "data": [
+                            {
+                                "id": 55501,
+                                "description": f"Chuyen khoan {compact_code}",
+                                "amount": int(order_casso.total_amount),
+                                "bankName": "MB",
+                            }
+                        ],
+                    }
+                ),
+                content_type="application/json",
+                HTTP_SECURE_TOKEN="whsec_test_123",
+            )
+            self.assertEqual(casso_resp.status_code, 200)
+            order_casso.refresh_from_db()
+            self.assertEqual(order_casso.payment_status, "paid")
+
+            # Kiểm tra endpoint mô phỏng cho bảo vệ đồ án
+            self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
+            self.client.post(
+                "/checkout/",
+                {
+                    "customer_name": "Khách Demo Sim",
+                    "email": "",
+                    "phone": "0906665554",
+                    "shipping_address": "88 Pasteur, Q.1, TP.HCM",
+                    "payment_method": "vietqr",
+                },
+            )
+            order_sim = Order.objects.get(phone="0906665554")
+            sim_resp = self.client.post(f"/api/orders/{order_sim.order_code}/simulate-vietqr/")
+            self.assertEqual(sim_resp.status_code, 200)
+            order_sim.refresh_from_db()
+            self.assertEqual(order_sim.payment_status, "paid")
+
+    def test_35_ghn_shipping_api_dispatch_and_webhook(self):
+        """TC35: Tích hợp GHN tính phí ship checkout, tạo vận đơn từ Dashboard & đồng bộ Webhook GHN"""
+        import json
+
+        staff_user = User.objects.create_user(username="staff_ghn", password="StaffPassword123!", is_staff=True)
+        UserProfile.objects.create(user=staff_user, role="staff")
+        # 1. API địa giới và cước phí dự phòng khi chưa gắn token thật
+        self.assertEqual(self.client.get("/api/shipping/ghn/provinces/").status_code, 200)
+        self.assertEqual(self.client.get("/api/shipping/ghn/districts/?province_id=202").status_code, 200)
+        self.assertEqual(self.client.get("/api/shipping/ghn/wards/?district_id=1446").status_code, 200)
+        self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
+        fee_resp = self.client.get("/api/shipping/ghn/fee/?district_id=1446&ward_code=20504")
+        self.assertEqual(fee_resp.status_code, 200)
+        self.assertEqual(fee_resp.json()["fee"], 22000)
+
+        # 2. Checkout chọn Giao Hàng Nhanh (GHN) cộng đúng shipping_fee vào total_amount
+        chk = self.client.post(
+            "/checkout/",
+            {
+                "customer_name": "Khách GHN",
+                "email": "",
+                "phone": "0904443332",
+                "shipping_address": "227 Nguyễn Văn Cừ, Q.5, TP.HCM",
+                "payment_method": "cod",
+                "shipping_provider": "ghn",
+                "ghn_district_id": "1446",
+                "ghn_ward_code": "20504",
+            },
+        )
+        self.assertEqual(chk.status_code, 200)
+        order = Order.objects.get(phone="0904443332")
+        self.assertEqual(order.shipping_provider, "ghn")
+        self.assertEqual(order.shipping_fee, Decimal("22000"))
+        self.assertEqual(order.total_amount, order.subtotal_amount + Decimal("22000"))
+
+        # 3. Staff/Admin bấm Tạo vận đơn GHN trên Dashboard (chế độ GHN Sandbox Demo)
+        self.client.force_login(staff_user)
+        disp = self.client.post(f"/staff/order/{order.id}/dispatch-ghn/")
+        self.assertEqual(disp.status_code, 302)
+        order.refresh_from_db()
+        self.assertTrue(order.shipping_tracking_code.startswith("GHN-DEMO-"))
+        self.assertEqual(order.status, "shipping")
+
+        # 4. Webhook GHN cập nhật giao thành công
+        wh_client = Client()
+        with override_settings(GHN_WEBHOOK_SECRET="ghn_sec_999"):
+            bad_ghn = wh_client.post(
+                "/api/webhooks/shipping/ghn/",
+                data=json.dumps({"OrderCode": order.shipping_tracking_code, "Status": "delivered"}),
+                content_type="application/json",
+                HTTP_X_GHN_SECRET="wrong",
+            )
+            self.assertEqual(bad_ghn.status_code, 401)
+
+            ok_ghn = wh_client.post(
+                "/api/webhooks/shipping/ghn/",
+                data=json.dumps({"OrderCode": order.shipping_tracking_code, "Status": "delivered"}),
+                content_type="application/json",
+                HTTP_X_GHN_SECRET="ghn_sec_999",
+            )
+            self.assertEqual(ok_ghn.status_code, 200)
+            order.refresh_from_db()
+            self.assertEqual(order.status, "completed")
+            self.assertIn("delivered", order.shipping_status_note)

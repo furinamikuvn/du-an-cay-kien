@@ -18,6 +18,7 @@ from .models import (
     LayoutPresetItem,
     Order,
     OrderItem,
+    PaymentTransaction,
     Product,
     ProductImage,
     ProductReview,
@@ -233,14 +234,24 @@ class OrderAdmin(admin.ModelAdmin):
         "customer_name",
         "phone",
         "payment_method",
+        "payment_status",
+        "shipping_provider",
+        "shipping_tracking_code",
         "formatted_total",
         "status",
         "created_at",
     )
     list_display_links = ("order_code",)
     list_editable = ("status",)
-    list_filter = ("status", "payment_method", "created_at")
-    search_fields = ("order_code", "customer_name", "phone", "customer_note")
+    list_filter = ("status", "payment_method", "payment_status", "shipping_provider", "created_at")
+    search_fields = (
+        "order_code",
+        "customer_name",
+        "phone",
+        "shipping_tracking_code",
+        "payment_reference",
+        "customer_note",
+    )
     inlines = [OrderItemInline]
 
     actions = [
@@ -269,9 +280,19 @@ class OrderAdmin(admin.ModelAdmin):
                     "order_code",
                     "status",
                     "payment_method",
+                    "payment_status",
+                    "paid_amount",
+                    "paid_at",
+                    "payment_reference",
+                    "shipping_provider",
+                    "shipping_tracking_code",
+                    "shipping_status_note",
+                    "ghn_district_id",
+                    "ghn_ward_code",
                     "subtotal_amount",
                     "coupon",
                     "discount_amount",
+                    "shipping_fee",
                     "total_amount",
                     "tracking_note",
                     "created_at",
@@ -381,6 +402,30 @@ class AIUsageLogAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
     search_fields = ("user__username", "model_used", "ip_hash")
     readonly_fields = ("action_type", "user", "ip_hash", "model_used", "status", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PaymentTransaction)
+class PaymentTransactionAdmin(admin.ModelAdmin):
+    list_display = ("external_id", "provider", "order", "amount", "gateway", "matched", "created_at")
+    list_filter = ("provider", "matched", "created_at")
+    search_fields = ("external_id", "transfer_content", "order__order_code")
+    readonly_fields = (
+        "order",
+        "provider",
+        "external_id",
+        "amount",
+        "transfer_content",
+        "gateway",
+        "matched",
+        "raw_payload",
+        "created_at",
+    )
 
     def has_add_permission(self, request):
         return False

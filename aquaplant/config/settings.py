@@ -225,7 +225,7 @@ USE_I18N = True
 USE_TZ = True
 
 # ------------------------------------------------------------------------------
-# 8. TỆP TĨNH & TỆP TẢI LÊN (STATIC & MEDIA)
+# 8. TỆP TĨNH & TỆP TẢI LÊN (STATIC & CLOUDINARY MEDIA STORAGE)
 # ------------------------------------------------------------------------------
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
@@ -234,10 +234,24 @@ STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").exists() else 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Quản lý lưu trữ chuẩn Django 5.x với WhiteNoise nén Brotli / Gzip
+# Cloudinary Object Storage (nếu chưa cấu hình, fallback về FileSystemStorage cục bộ)
+CLOUDINARY_URL = os.environ.get("CLOUDINARY_URL", "").strip()
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+CLOUDINARY_FOLDER = os.environ.get("CLOUDINARY_FOLDER", "aquaplant").strip() or "aquaplant"
+
+_HAS_CLOUDINARY = bool(
+    CLOUDINARY_URL.startswith("cloudinary://")
+    or (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)
+)
+
+# Quản lý lưu trữ chuẩn Django 5.x với WhiteNoise nén Brotli / Gzip và Cloudinary tùy chọn
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": (
+            "shop.storage.CloudinaryMediaStorage" if _HAS_CLOUDINARY else "django.core.files.storage.FileSystemStorage"
+        ),
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
@@ -326,3 +340,19 @@ VIETQR_BANK_ID = os.environ.get("VIETQR_BANK_ID", "MB").strip()
 VIETQR_ACCOUNT_NO = os.environ.get("VIETQR_ACCOUNT_NO", "").strip()
 VIETQR_ACCOUNT_NAME = os.environ.get("VIETQR_ACCOUNT_NAME", "").strip()
 VIETQR_TEMPLATE = os.environ.get("VIETQR_TEMPLATE", "qr_only").strip()
+VIETQR_WEBHOOK_SECRET = os.environ.get("VIETQR_WEBHOOK_SECRET", "").strip()
+VIETQR_ALLOW_DEMO_SIMULATE = os.environ.get("VIETQR_ALLOW_DEMO_SIMULATE", "True" if DEBUG else "False").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
+# ------------------------------------------------------------------------------
+# 11. CẤU HÌNH API VẬN CHUYỂN GIAO HÀNG NHANH (GHN SANDBOX / PRODUCTION)
+# ------------------------------------------------------------------------------
+GHN_API_TOKEN = os.environ.get("GHN_API_TOKEN", "").strip()
+GHN_SHOP_ID = os.environ.get("GHN_SHOP_ID", "").strip()
+GHN_SANDBOX = os.environ.get("GHN_SANDBOX", "True").lower() in ("true", "1", "yes")
+GHN_FROM_DISTRICT_ID = _env_clamped_int("GHN_FROM_DISTRICT_ID", 1446, 1, 999999)
+GHN_FROM_WARD_CODE = os.environ.get("GHN_FROM_WARD_CODE", "20504").strip()
+GHN_WEBHOOK_SECRET = os.environ.get("GHN_WEBHOOK_SECRET", "").strip()

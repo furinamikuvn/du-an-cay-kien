@@ -47,6 +47,8 @@ from .ai_assistant import (
 from .forms import CustomPasswordChangeForm
 from .inventory import transition_order_status
 from .models import Article, InventoryLot, LayoutPreset, Order, Product
+from .payments import process_bank_transaction
+from .shipping import create_ghn_shipping_order
 from .security import (
     check_rate_limit,
     clear_rate_limit,
@@ -548,8 +550,10 @@ def ai_desk_render_view(request):
 
     tank_template_bytes = selected_preset.get_local_image_bytes(max_dim=1024) if selected_preset else None
     tank_template_name = selected_preset.name if (selected_preset and tank_template_bytes) else ""
-    effective_render_mode = "preset" if (render_mode != "custom_plants" and tank_template_bytes) else (
-        "custom_plants" if render_mode == "custom_plants" else "preset"
+    effective_render_mode = (
+        "preset"
+        if (render_mode != "custom_plants" and tank_template_bytes)
+        else ("custom_plants" if render_mode == "custom_plants" else "preset")
     )
 
     effective_tank_info = dict(cached_ctx.get("recommended_tank") or {})
@@ -1323,3 +1327,51 @@ def print_packing_slip_view(request, order_id):
             "print_timestamp": timezone.localtime(),
         },
     )
+
+
+@require_POST
+def staff_simulate_payment_view(request, order_id):
+    """Mô phỏng Webhook nhận đủ tiền VietQR cho đơn hàng từ Bảng điều hành kho vận (Staff/Admin)."""
+    if not _is_staff_or_admin(request.user):
+        messages.error(request, "Quyền truy cập bị từ chối.")
+        return redirect("home")
+
+    order = get_object_or_404(Order, id=order_id)
+    if order.status == "cancelled":
+        messages.error(request, f"Đơn hàng {order.order_code} đã hủy nên không thể xác nhận thanh toán.")
+        return redirect("staff_dashboard")
+
+    if order.payment_status == "paid":
+        messages.info(request, f"Đơn hàng {order.order_code} đã được đánh dấu thanh toán trước đó.")
+        return redirect("staff_dashboard")
+
+    remaining = max(Decimal("0"), (order.total_amount or Decimal("0")) - (order.paid_amount or Decimal("0")))
+    res = process_bank_transaction(
+        external_id=f"staff-sim:{order.order_code}:{secrets.token_hex(4)}",
+        amount=remaining if remaining > 0 else order.total_amount,
+        content=f"AQUAPLANT {order.order_code}",
+        provider="demo",
+        gateway="MBBank-StaffSim",
+        raw_payload={"simulated_by": request.user.username, "order_code": order.order_code},
+    )
+    if res["matched"]:
+        messages.success(request, f"Đã đối soát nhận tiền VietQR thành công cho đơn {order.order_code}!")
+    else:
+        messages.warning(request, f"Không thể đối soát đơn {order.order_code}.")
+    return redirect("staff_dashboard")
+
+
+@require_POST
+def staff_dispatch_ghn_view(request, order_id):
+    """Tạo vận đơn Giao Hàng Nhanh (GHN API hoặc GHN Sandbox Demo) trực tiếp từ Bảng điều hành kho."""
+    if not _is_staff_or_admin(request.user):
+        messages.error(request, "Quyền truy cập bị từ chối.")
+        return redirect("home")
+
+    order = get_object_or_404(Order.objects.prefetch_related("items__product"), id=order_id)
+    ok, _, msg, _ = create_ghn_shipping_order(order)
+    if ok:
+        messages.success(request, msg)
+    else:
+        messages.error(request, msg)
+    return redirect("staff_dashboard")

@@ -460,27 +460,36 @@ class LayoutPreset(models.Model):
         return f"{settings.STATIC_URL}images/nature_wood_90cm.webp"
 
     def get_local_image_bytes(self, max_dim=1024):
-        """Đọc và chuẩn hóa ảnh bể mẫu thành bytes JPEG gọn nhẹ phục vụ AI ghép ảnh."""
-        file_path = None
+        """Đọc và chuẩn hóa ảnh bể mẫu thành bytes JPEG gọn nhẹ phục vụ AI ghép ảnh (hỗ trợ cả Storage đám mây)."""
+        raw_stream = None
         if self.image and self.image.name:
             try:
                 candidate = self.image.path
                 if os.path.exists(candidate):
-                    file_path = candidate
+                    raw_stream = candidate
             except (ValueError, NotImplementedError):
-                file_path = os.path.join(settings.MEDIA_ROOT, self.image.name)
+                candidate = os.path.join(settings.MEDIA_ROOT, self.image.name)
+                if os.path.exists(candidate):
+                    raw_stream = candidate
 
-        if not file_path or not os.path.exists(file_path):
+            if raw_stream is None:
+                try:
+                    with self.image.open("rb") as f:
+                        raw_stream = io.BytesIO(f.read())
+                except (OSError, ValueError):
+                    raw_stream = None
+
+        if raw_stream is None:
             fallback_rel = "images/iwagumi_60cm.webp" if "Iwagumi" in self.name else "images/nature_wood_90cm.webp"
             candidate_static = os.path.join(settings.BASE_DIR, "static", fallback_rel)
             if os.path.exists(candidate_static):
-                file_path = candidate_static
+                raw_stream = candidate_static
 
-        if not file_path or not os.path.exists(file_path):
+        if raw_stream is None:
             return None
 
         try:
-            with Image.open(file_path) as img:
+            with Image.open(raw_stream) as img:
                 img = ImageOps.exif_transpose(img)
                 if img.mode != "RGB":
                     img = img.convert("RGB")
@@ -593,6 +602,15 @@ class Order(models.Model):
         ("cod", "Thanh toán khi nhận hàng (COD)"),
         ("vietqr", "Chuyển khoản VietQR (MB Bank)"),
     ]
+    PAYMENT_STATUS_CHOICES = [
+        ("unpaid", "Chưa thanh toán"),
+        ("paid", "Đã thanh toán"),
+        ("refunded", "Đã hoàn tiền"),
+    ]
+    SHIPPING_PROVIDER_CHOICES = [
+        ("internal", "Giao tiêu chuẩn AquaPlant"),
+        ("ghn", "Giao Hàng Nhanh (GHN)"),
+    ]
 
     order_code = models.CharField(max_length=30, unique=True, verbose_name="Mã đơn hàng")
     user = models.ForeignKey(
@@ -610,6 +628,34 @@ class Order(models.Model):
         db_index=True,
         verbose_name="Phương thức thanh toán",
     )
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUS_CHOICES,
+        default="unpaid",
+        db_index=True,
+        verbose_name="Trạng thái thanh toán",
+    )
+    paid_amount = models.DecimalField(max_digits=12, decimal_places=0, default=0, verbose_name="Số tiền đã nhận (VNĐ)")
+    paid_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời điểm thanh toán")
+    payment_reference = models.CharField(
+        max_length=100, blank=True, default="", verbose_name="Mã tham chiếu giao dịch ngân hàng"
+    )
+
+    shipping_provider = models.CharField(
+        max_length=20,
+        choices=SHIPPING_PROVIDER_CHOICES,
+        default="internal",
+        db_index=True,
+        verbose_name="Đơn vị vận chuyển",
+    )
+    shipping_tracking_code = models.CharField(
+        max_length=60, blank=True, default="", db_index=True, verbose_name="Mã vận đơn hãng vận chuyển"
+    )
+    shipping_status_note = models.CharField(
+        max_length=200, blank=True, default="", verbose_name="Trạng thái chi tiết vận chuyển"
+    )
+    ghn_district_id = models.PositiveIntegerField(null=True, blank=True, verbose_name="Mã Quận/Huyện GHN")
+    ghn_ward_code = models.CharField(max_length=30, blank=True, default="", verbose_name="Mã Phường/Xã GHN")
 
     subtotal_amount = models.DecimalField(
         max_digits=12, decimal_places=0, default=0, verbose_name="Tạm tính tiền hàng (VNĐ)"
@@ -700,7 +746,10 @@ class Order(models.Model):
         }
         if account_name and template != "qr_only":
             params["accountName"] = account_name
-        return f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(account_no)}-{quote(template)}.png?{urlencode(params)}"
+        return (
+            f"https://img.vietqr.io/image/{quote(bank_id)}-{quote(account_no)}-"
+            f"{quote(template)}.png?{urlencode(params)}"
+        )
 
 
 # ------------------------------------------------------------------------------
@@ -822,3 +871,44 @@ class AIUsageLog(models.Model):
 
     def __str__(self):
         return f"[{self.action_type}] {self.model_used} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+# ------------------------------------------------------------------------------
+# 12. GIAO DỊCH ĐỐI SOÁT THANH TOÁN VIETQR WEBHOOK (SEPAY / CASSO)
+# ------------------------------------------------------------------------------
+class PaymentTransaction(models.Model):
+    """
+    Lưu nhật ký biến động số dư từ Webhook ngân hàng (SePay/Casso) để đối soát VietQR
+    tự động và chống cộng trùng giao dịch (idempotency theo external_id).
+    """
+
+    PROVIDER_CHOICES = [
+        ("sepay", "SePay Webhook"),
+        ("casso", "Casso Webhook"),
+        ("demo", "Mô phỏng bảo vệ đồ án"),
+    ]
+
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payment_transactions",
+        verbose_name="Đơn hàng đối soát",
+    )
+    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES, default="sepay", verbose_name="Kênh đối soát")
+    external_id = models.CharField(max_length=100, unique=True, verbose_name="Mã giao dịch duy nhất")
+    amount = models.DecimalField(max_digits=12, decimal_places=0, verbose_name="Số tiền nhận (VNĐ)")
+    transfer_content = models.CharField(max_length=500, blank=True, default="", verbose_name="Nội dung chuyển khoản")
+    gateway = models.CharField(max_length=80, blank=True, default="", verbose_name="Ngân hàng / Cổng")
+    matched = models.BooleanField(default=False, db_index=True, verbose_name="Khớp đơn hàng")
+    raw_payload = models.JSONField(default=dict, blank=True, verbose_name="Dữ liệu gốc Webhook")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="Thời điểm ghi nhận")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Giao dịch đối soát VietQR"
+        verbose_name_plural = "Lịch sử đối soát VietQR Webhook"
+
+    def __str__(self):
+        return f"{self.external_id} - {self.amount:,.0f}₫ ({'Khớp' if self.matched else 'Chưa khớp'})"

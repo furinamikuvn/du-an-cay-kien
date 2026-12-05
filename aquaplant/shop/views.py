@@ -12,6 +12,7 @@
 
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from decimal import Decimal
@@ -33,10 +34,20 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode, urlsafe_base64_encode
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .inventory import deduct_lots_fifo, get_locked_product_lots
 from .mailer import send_shop_email
+from .payments import parse_webhook_transactions, process_bank_transaction, verify_webhook_secret
+from .shipping import (
+    calculate_ghn_fee,
+    get_ghn_districts,
+    get_ghn_provinces,
+    get_ghn_wards,
+    process_ghn_webhook,
+    verify_ghn_webhook_secret,
+)
 from .security import (
     check_rate_limit,
     clear_rate_limit,
@@ -884,6 +895,23 @@ def checkout_view(request):
                     coupon.used_count += 1
                     coupon.save(update_fields=["used_count"])
 
+                shipping_provider = form.cleaned_data.get("shipping_provider") or "internal"
+                ghn_district_id = form.cleaned_data.get("ghn_district_id")
+                ghn_ward_code = (form.cleaned_data.get("ghn_ward_code") or "").strip()
+                if shipping_provider == "ghn" and ghn_district_id:
+                    total_weight = sum(qty for _, _, qty, _, _ in locked_entries) * 250
+                    shipping_fee, _ = calculate_ghn_fee(
+                        ghn_district_id,
+                        ghn_ward_code,
+                        weight_grams=total_weight,
+                        insurance_value=int(atomic_subtotal),
+                    )
+                else:
+                    shipping_provider = "internal"
+                    ghn_district_id = None
+                    ghn_ward_code = ""
+                    shipping_fee = Decimal("0")
+
                 total_amount = max(Decimal("0"), atomic_subtotal - discount_amount + shipping_fee)
                 now_str = timezone.localtime().strftime("%Y%m%d")
                 rand_suffix = secrets.token_hex(4).upper()
@@ -895,6 +923,7 @@ def checkout_view(request):
                 ):
                     payment_method = "cod"
                 payment_label = dict(Order.PAYMENT_METHOD_CHOICES).get(payment_method, "COD")
+                shipping_label = dict(Order.SHIPPING_PROVIDER_CHOICES).get(shipping_provider, "Giao tiêu chuẩn")
 
                 order = Order.objects.create(
                     order_code=order_code,
@@ -905,6 +934,10 @@ def checkout_view(request):
                     shipping_address=form.cleaned_data["shipping_address"],
                     customer_note=form.cleaned_data["customer_note"],
                     payment_method=payment_method,
+                    payment_status="unpaid",
+                    shipping_provider=shipping_provider,
+                    ghn_district_id=ghn_district_id,
+                    ghn_ward_code=ghn_ward_code,
                     subtotal_amount=atomic_subtotal,
                     coupon=coupon,
                     discount_amount=discount_amount,
@@ -913,7 +946,7 @@ def checkout_view(request):
                     status="pending",
                     tracking_note=(
                         f"Đơn hàng khởi tạo lúc {timezone.localtime().strftime('%H:%M %d/%m/%Y')}. "
-                        f"Thanh toán: {payment_label}. "
+                        f"Thanh toán: {payment_label}. Vận chuyển: {shipping_label}. "
                         f"Mã ưu đãi: {coupon.code if coupon else 'Không áp dụng'}. "
                         f"Đang chuyển kho kiểm kê sinh học đóng gói bọc ẩm."
                     ),
@@ -949,6 +982,28 @@ def checkout_view(request):
                         recent_codes.append(order.order_code)
                     request.session["recent_order_codes"] = recent_codes[-10:]
                 request.session.modified = True
+
+                if payment_method == "vietqr" and order.vietqr_image_url:
+                    messages.info(
+                        request,
+                        f"Đơn hàng {order.order_code} đã được tạo! Vui lòng hoàn tất thanh toán VietQR bên dưới.",
+                    )
+                    return render(
+                        request,
+                        "shop/vietqr_payment.html",
+                        {
+                            "order": order,
+                            "vietqr_transfer_note": f"AQUAPLANT {order.order_code}",
+                            "vietqr_demo_enabled": bool(
+                                settings.DEBUG or getattr(settings, "VIETQR_ALLOW_DEMO_SIMULATE", False)
+                            ),
+                            "status_poll_url": reverse(
+                                "order_payment_status_api", kwargs={"order_code": order.order_code}
+                            ),
+                            "success_url": reverse("order_success_detail", kwargs={"order_code": order.order_code}),
+                            "simulate_url": reverse("simulate_vietqr_payment", kwargs={"order_code": order.order_code}),
+                        },
+                    )
 
                 messages.success(request, f"Chúc mừng bạn! Đơn hàng {order.order_code} đã được đặt thành công.")
                 return render(
@@ -995,6 +1050,7 @@ def checkout_view(request):
         "savings": savings,
         "total_amount": total_amount,
         "coupon_form": CouponApplyForm(),
+        "ghn_provinces": get_ghn_provinces(),
     }
     return render(request, "shop/checkout.html", context)
 
@@ -1518,3 +1574,213 @@ def reset_password_confirm_view(request, uidb64, token):
         "shop/password_reset_confirm.html",
         {"validlink": True, "form": form},
     )
+
+
+# ------------------------------------------------------------------------------
+# 8. LUỒNG CHỜ THANH TOÁN VIETQR, ĐỐI SOÁT WEBHOOK & VẬN CHUYỂN GHN
+# ------------------------------------------------------------------------------
+def _can_access_order_private(request, order):
+    """Kiểm tra quyền xem/theo dõi trang thanh toán của đơn hàng hiện tại."""
+    if is_staff_or_admin(request.user):
+        return True
+    if request.user.is_authenticated:
+        return order.user_id == request.user.id
+    recent_codes = request.session.get("recent_order_codes") or []
+    return order.user_id is None and order.order_code in recent_codes
+
+
+def vietqr_payment_view(request, order_code):
+    """Trang chờ khách quét VietQR: tự động chuyển sang trang thành công khi Webhook xác nhận đã nhận tiền."""
+    order = get_object_or_404(Order, order_code__iexact=order_code)
+    if not _can_access_order_private(request, order):
+        messages.error(request, "Bạn không có quyền truy cập phiên thanh toán của đơn hàng này.")
+        return redirect("order_tracking")
+
+    if order.payment_status == "paid" or order.payment_method != "vietqr":
+        return redirect("order_success_detail", order_code=order.order_code)
+
+    return render(
+        request,
+        "shop/vietqr_payment.html",
+        {
+            "order": order,
+            "vietqr_transfer_note": f"AQUAPLANT {order.order_code}",
+            "vietqr_demo_enabled": bool(settings.DEBUG or getattr(settings, "VIETQR_ALLOW_DEMO_SIMULATE", False)),
+            "status_poll_url": reverse("order_payment_status_api", kwargs={"order_code": order.order_code}),
+            "success_url": reverse("order_success_detail", kwargs={"order_code": order.order_code}),
+            "simulate_url": reverse("simulate_vietqr_payment", kwargs={"order_code": order.order_code}),
+        },
+    )
+
+
+def order_success_view(request, order_code):
+    """Trang xác nhận đặt hàng & thanh toán thành công sau khi VietQR đối soát xong (hoặc mở lại đơn của mình)."""
+    order = get_object_or_404(Order, order_code__iexact=order_code)
+    if not _can_access_order_private(request, order):
+        messages.error(request, "Bạn không có quyền xem xác nhận đơn hàng này.")
+        return redirect("order_tracking")
+
+    return render(
+        request,
+        "shop/order_success.html",
+        {
+            "order": order,
+            "vietqr_transfer_note": f"AQUAPLANT {order.order_code}",
+        },
+    )
+
+
+def order_payment_status_api(request, order_code):
+    """API polling kiểm tra trạng thái thanh toán VietQR theo thời gian thực."""
+    order = get_object_or_404(Order, order_code__iexact=order_code)
+    if not _can_access_order_private(request, order):
+        return JsonResponse({"success": False, "message": "Không có quyền truy cập đơn hàng."}, status=403)
+
+    return JsonResponse(
+        {
+            "success": True,
+            "order_code": order.order_code,
+            "payment_method": order.payment_method,
+            "payment_status": order.payment_status,
+            "status": order.status,
+            "paid_amount": int(order.paid_amount or 0),
+            "total_amount": int(order.total_amount or 0),
+            "payment_reference": order.payment_reference,
+            "paid_at": timezone.localtime(order.paid_at).strftime("%H:%M %d/%m/%Y") if order.paid_at else "",
+            "success_url": reverse("order_success_detail", kwargs={"order_code": order.order_code}),
+        }
+    )
+
+
+@require_POST
+def simulate_vietqr_payment_view(request, order_code):
+    """Endpoint mô phỏng Webhook nhận tiền chuyển khoản thành công khi chạy thử/bảo vệ đồ án."""
+    order = get_object_or_404(Order, order_code__iexact=order_code)
+    if not _can_access_order_private(request, order):
+        return JsonResponse({"success": False, "message": "Không có quyền mô phỏng đơn hàng này."}, status=403)
+
+    allow_demo = bool(
+        settings.DEBUG or getattr(settings, "VIETQR_ALLOW_DEMO_SIMULATE", False) or is_staff_or_admin(request.user)
+    )
+    if not allow_demo:
+        return JsonResponse({"success": False, "message": "Chế độ mô phỏng hiện đang tắt trên Production."}, status=403)
+
+    if order.status == "cancelled":
+        return JsonResponse({"success": False, "message": "Đơn hàng đã hủy nên không thể thanh toán."}, status=400)
+
+    remaining = max(Decimal("0"), (order.total_amount or Decimal("0")) - (order.paid_amount or Decimal("0")))
+    if remaining <= 0 and order.payment_status == "paid":
+        return JsonResponse(
+            {
+                "success": True,
+                "payment_status": "paid",
+                "success_url": reverse("order_success_detail", kwargs={"order_code": order.order_code}),
+            }
+        )
+
+    ext_id = f"demo:{order.order_code}:{secrets.token_hex(4)}"
+    res = process_bank_transaction(
+        external_id=ext_id,
+        amount=remaining if remaining > 0 else order.total_amount,
+        content=f"AQUAPLANT {order.order_code}",
+        provider="demo",
+        gateway="MBBank-Demo",
+        raw_payload={"simulated": True, "order_code": order.order_code},
+    )
+    return JsonResponse(
+        {
+            "success": True,
+            "matched": res["matched"],
+            "payment_status": res["payment_status"] or "paid",
+            "success_url": reverse("order_success_detail", kwargs={"order_code": order.order_code}),
+        }
+    )
+
+
+@csrf_exempt
+@require_POST
+def vietqr_webhook_view(request):
+    """Webhook tiếp nhận thông báo biến động số dư từ SePay hoặc Casso để đối soát VietQR tự động."""
+    if not verify_webhook_secret(request):
+        return JsonResponse({"success": False, "message": "Unauthorized webhook signature."}, status=401)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"success": False, "message": "Invalid JSON payload."}, status=400)
+
+    txs = parse_webhook_transactions(payload)
+    processed = 0
+    matched_count = 0
+    for tx in txs:
+        res = process_bank_transaction(
+            external_id=tx["external_id"],
+            amount=tx["amount"],
+            content=tx["content"],
+            provider=tx["provider"],
+            gateway=tx["gateway"],
+            raw_payload=tx["raw"],
+        )
+        if not res["duplicate"]:
+            processed += 1
+        if res["matched"]:
+            matched_count += 1
+
+    return JsonResponse({"success": True, "processed": processed, "matched": matched_count})
+
+
+def ghn_provinces_api(request):
+    """API trả danh sách Tỉnh/Thành phố từ GHN (có cache & fallback)."""
+    return JsonResponse({"success": True, "data": get_ghn_provinces()})
+
+
+def ghn_districts_api(request):
+    """API trả danh sách Quận/Huyện theo province_id từ GHN."""
+    province_id = request.GET.get("province_id", "")
+    return JsonResponse({"success": True, "data": get_ghn_districts(province_id)})
+
+
+def ghn_wards_api(request):
+    """API trả danh sách Phường/Xã theo district_id từ GHN."""
+    district_id = request.GET.get("district_id", "")
+    return JsonResponse({"success": True, "data": get_ghn_wards(district_id)})
+
+
+def ghn_fee_api(request):
+    """API tính cước vận chuyển GHN dự kiến cho giỏ hàng hiện tại."""
+    district_id = request.GET.get("district_id", "")
+    ward_code = request.GET.get("ward_code", "")
+    if not district_id:
+        return JsonResponse({"success": False, "message": "Vui lòng chọn Quận/Huyện nhận hàng."}, status=400)
+
+    cart_items, subtotal_amount, _ = get_cart_items(request)
+    total_qty = sum(item["quantity"] for item in cart_items) or 1
+    fee, is_live = calculate_ghn_fee(
+        district_id,
+        ward_code,
+        weight_grams=total_qty * 250,
+        insurance_value=int(subtotal_amount or 0),
+    )
+    return JsonResponse(
+        {
+            "success": True,
+            "fee": int(fee),
+            "is_live": is_live,
+        }
+    )
+
+
+@csrf_exempt
+@require_POST
+def ghn_webhook_view(request):
+    """Webhook cập nhật hành trình vận đơn từ Giao Hàng Nhanh (GHN)."""
+    if not verify_ghn_webhook_secret(request):
+        return JsonResponse({"success": False, "message": "Unauthorized GHN webhook."}, status=401)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"success": False, "message": "Invalid JSON payload."}, status=400)
+
+    ok, msg = process_ghn_webhook(payload)
+    return JsonResponse({"success": ok, "message": msg}, status=200 if ok else 404)

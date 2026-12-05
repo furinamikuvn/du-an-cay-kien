@@ -1,0 +1,123 @@
+{% extends 'shop/base.html' %}
+
+{% block title %}Thanh Toán VietQR - {{ order.order_code }} - AquaPlant{% endblock %}
+{% block meta_description %}Quét mã VietQR để hoàn tất thanh toán cho đơn hàng {{ order.order_code }} tại AquaPlant. Hệ thống tự động đối soát và chuyển trang ngay khi nhận tiền.{% endblock %}
+
+{% block content %}
+<div id="vietqr-payment-root"
+     data-order-code="{{ order.order_code }}"
+     data-status-url="{{ status_poll_url }}"
+     data-success-url="{{ success_url }}"
+     data-simulate-url="{{ simulate_url }}"
+     class="max-w-2xl mx-auto bg-white border border-slate-200 p-6 sm:p-8 space-y-6">
+
+    <!-- Trạng thái chờ / thanh toán thành công -->
+    <div id="vietqr-status-banner" class="p-4 bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+            <span id="vietqr-status-dot" class="mt-1 w-3 h-3 bg-amber-500 animate-pulse flex-shrink-0"></span>
+            <div class="text-xs">
+                <div id="vietqr-status-title" class="font-extrabold text-sm">Đang chờ thanh toán chuyển khoản VietQR...</div>
+                <p id="vietqr-status-desc" class="mt-0.5 text-amber-900">
+                    Vui lòng quét mã QR bên dưới để thanh toán. Hệ thống tự động kiểm tra mỗi 3 giây và chuyển sang trang hoàn tất ngay khi nhận tiền.
+                </p>
+            </div>
+        </div>
+        <button type="button" id="vietqr-check-now-btn"
+                class="px-3 py-1.5 bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold flex-shrink-0 cursor-pointer transition">
+            <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Kiểm tra ngay
+        </button>
+    </div>
+
+    <!-- Thông tin tóm tắt đơn hàng -->
+    <div class="p-4 bg-[#EEF5F0] border border-[#C5DEC9] text-xs space-y-2">
+        <div class="flex justify-between items-center pb-2 border-b border-[#C5DEC9]">
+            <span class="text-slate-600">Mã đơn hàng:</span>
+            <span class="font-mono font-bold text-[#2F5C3E] text-sm">{{ order.order_code }}</span>
+        </div>
+        <div class="flex justify-between items-center">
+            <span class="text-slate-600">Người nhận:</span>
+            <span class="font-bold text-slate-800">{{ order.customer_name }}</span>
+        </div>
+        <div class="flex justify-between items-center">
+            <span class="text-slate-600">Vận chuyển:</span>
+            <span class="font-bold text-slate-800">{{ order.get_shipping_provider_display }}</span>
+        </div>
+        <div class="flex justify-between items-center pt-2 border-t border-[#C5DEC9] font-bold text-sm">
+            <span class="text-slate-800">Số tiền cần thanh toán:</span>
+            <span class="text-rose-700 font-mono font-black text-lg">{{ order.total_amount|floatformat:0 }}₫</span>
+        </div>
+    </div>
+
+    <!-- Khối Quét Mã VietQR Thuần -->
+    <div class="p-5 bg-slate-50 border border-[#C5DEC9] space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+            <div>
+                <h1 class="text-base sm:text-lg font-extrabold text-[#2F5C3E] flex items-center gap-1.5">
+                    <i class="fa-solid fa-qrcode" aria-hidden="true"></i> Quét Mã VietQR Thanh Toán Đơn Hàng
+                </h1>
+                <p class="text-[11px] text-slate-600 mt-0.5">Mở app ngân hàng bất kỳ và quét mã QR bên dưới — hệ thống đã tự điền sẵn số tiền &amp; mã đơn.</p>
+            </div>
+            <span class="px-2 py-0.5 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] text-[10px] font-bold uppercase self-start sm:self-center">Tự Đối Soát 24/7</span>
+        </div>
+
+        <div class="p-3 bg-amber-50 border border-amber-300 text-[11px] text-amber-950 flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5 text-amber-700" aria-hidden="true"></i>
+            <span>
+                <strong>Lưu ý Đồ án:</strong> Đây là mã VietQR dùng để kiểm thử tính năng tự điền số tiền &amp; mã đơn hàng. Vui lòng chỉ quét kiểm tra, không bấm xác nhận chuyển tiền thật.
+            </span>
+        </div>
+
+        <div class="flex flex-col items-center gap-3">
+            <div class="bg-white border border-slate-200 p-3 text-center">
+                <img src="{{ order.vietqr_image_url }}"
+                     alt="Mã VietQR thanh toán đơn {{ order.order_code }}"
+                     width="220"
+                     height="220"
+                     class="mx-auto w-52 h-52 object-contain">
+            </div>
+            <div class="w-full max-w-sm space-y-2 text-xs">
+                <div class="bg-white border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+                    <span class="text-slate-600 font-semibold">Số tiền thanh toán:</span>
+                    <strong class="font-mono text-rose-700 text-sm">{{ order.total_amount|floatformat:0 }}₫</strong>
+                </div>
+                <div class="bg-white border border-slate-200 p-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] uppercase text-slate-500 font-bold block">Nội dung chuyển khoản</span>
+                        <strong class="font-mono text-[#2F5C3E]">{{ vietqr_transfer_note }}</strong>
+                    </div>
+                    <button type="button" data-copy-text="{{ vietqr_transfer_note }}" class="px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#3D6B4E] text-[#2F5C3E] hover:text-white border border-[#C5DEC9] text-[11px] font-bold transition cursor-pointer flex-shrink-0">
+                        Sao chép
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if vietqr_demo_enabled %}
+    <!-- Hộp mô phỏng Webhook dành cho trình diễn/bảo vệ đồ án -->
+    <div class="p-4 bg-[#F5F8F5] border border-dashed border-[#3D6B4E] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+            <div class="font-bold text-[#2F5C3E]">
+                <i class="fa-solid fa-flask mr-1" aria-hidden="true"></i> Chế độ kiểm thử đồ án (Demo Webhook)
+            </div>
+            <p class="text-[11px] text-slate-600 mt-0.5">
+                Bấm nút bên cạnh để giả lập ngân hàng báo nhận đủ {{ order.total_amount|floatformat:0 }}₫ qua SePay Webhook và xem trang tự chuyển hướng.
+            </p>
+        </div>
+        <button type="button" id="vietqr-simulate-btn"
+                class="px-4 py-2 bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white font-bold text-xs flex-shrink-0 cursor-pointer transition">
+            <i class="fa-solid fa-bolt mr-1" aria-hidden="true"></i> Mô Phỏng Đã Chuyển Khoản
+        </button>
+    </div>
+    {% endif %}
+
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+        <a href="{% url 'order_tracking' %}?keyword={{ order.order_code }}&amp;phone={{ order.phone|urlencode }}" class="text-slate-600 hover:text-[#2F5C3E] font-semibold">
+            Thanh toán sau / Tra cứu đơn hàng →
+        </a>
+        <a href="{% url 'home' %}" class="text-[#2F5C3E] hover:underline font-bold">
+            ← Tiếp tục xem cây thủy sinh
+        </a>
+    </div>
+</div>
+{% endblock %}
