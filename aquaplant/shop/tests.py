@@ -3215,42 +3215,44 @@ class AquaPlantShopTest(TestCase):
 
         staff_user = User.objects.create_user(username="staff_ghn", password="StaffPassword123!", is_staff=True)
         UserProfile.objects.create(user=staff_user, role="staff")
-        # 1. API địa giới và cước phí dự phòng khi chưa gắn token thật
-        self.assertEqual(self.client.get("/api/shipping/ghn/provinces/").status_code, 200)
-        self.assertEqual(self.client.get("/api/shipping/ghn/districts/?province_id=202").status_code, 200)
-        self.assertEqual(self.client.get("/api/shipping/ghn/wards/?district_id=1446").status_code, 200)
-        self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
-        fee_resp = self.client.get("/api/shipping/ghn/fee/?district_id=1446&ward_code=20504")
-        self.assertEqual(fee_resp.status_code, 200)
-        self.assertEqual(fee_resp.json()["fee"], 22000)
+        # 1. API địa giới và cước phí dự phòng khi chưa gắn token thật (cô lập khỏi .env)
+        with override_settings(GHN_API_TOKEN="", GHN_SHOP_ID=""):
+            self.assertEqual(self.client.get("/api/shipping/ghn/provinces/").status_code, 200)
+            self.assertEqual(self.client.get("/api/shipping/ghn/districts/?province_id=202").status_code, 200)
+            self.assertEqual(self.client.get("/api/shipping/ghn/wards/?district_id=1446").status_code, 200)
+            self.client.post(f"/add-to-cart/{self.product.id}/", {"quantity": 1})
+            fee_resp = self.client.get("/api/shipping/ghn/fee/?district_id=1446&ward_code=20504")
+            self.assertEqual(fee_resp.status_code, 200)
+            self.assertEqual(fee_resp.json()["fee"], 22000)
 
-        # 2. Checkout chọn Giao Hàng Nhanh (GHN) cộng đúng shipping_fee vào total_amount
-        chk = self.client.post(
-            "/checkout/",
-            {
-                "customer_name": "Khách GHN",
-                "email": "",
-                "phone": "0904443332",
-                "shipping_address": "227 Nguyễn Văn Cừ, Q.5, TP.HCM",
-                "payment_method": "cod",
-                "shipping_provider": "ghn",
-                "ghn_district_id": "1446",
-                "ghn_ward_code": "20504",
-            },
-        )
-        self.assertEqual(chk.status_code, 200)
-        order = Order.objects.get(phone="0904443332")
-        self.assertEqual(order.shipping_provider, "ghn")
-        self.assertEqual(order.shipping_fee, Decimal("22000"))
-        self.assertEqual(order.total_amount, order.subtotal_amount + Decimal("22000"))
+            # 2. Checkout chọn Giao Hàng Hỏa Tốc cộng đúng shipping_fee vào total_amount
+            chk = self.client.post(
+                "/checkout/",
+                {
+                    "customer_name": "Khách GHN",
+                    "email": "",
+                    "phone": "0904443332",
+                    "shipping_address": "227 Nguyễn Văn Cừ, Q.5, TP.HCM",
+                    "payment_method": "cod",
+                    "shipping_provider": "ghn",
+                    "ghn_district_id": "1446",
+                    "ghn_ward_code": "20504",
+                },
+            )
+            self.assertEqual(chk.status_code, 200)
+            self.assertContains(chk, "Giao Hàng Hỏa Tốc")
+            order = Order.objects.get(phone="0904443332")
+            self.assertEqual(order.shipping_provider, "ghn")
+            self.assertEqual(order.shipping_fee, Decimal("22000"))
+            self.assertEqual(order.total_amount, order.subtotal_amount + Decimal("22000"))
 
-        # 3. Staff/Admin bấm Tạo vận đơn GHN trên Dashboard (chế độ GHN Sandbox Demo)
-        self.client.force_login(staff_user)
-        disp = self.client.post(f"/staff/order/{order.id}/dispatch-ghn/")
-        self.assertEqual(disp.status_code, 302)
-        order.refresh_from_db()
-        self.assertTrue(order.shipping_tracking_code.startswith("GHN-DEMO-"))
-        self.assertEqual(order.status, "shipping")
+            # 3. Staff/Admin bấm Tạo vận đơn GHN trên Dashboard (chế độ GHN Sandbox Demo)
+            self.client.force_login(staff_user)
+            disp = self.client.post(f"/staff/order/{order.id}/dispatch-ghn/")
+            self.assertEqual(disp.status_code, 302)
+            order.refresh_from_db()
+            self.assertTrue(order.shipping_tracking_code.startswith("GHN-DEMO-"))
+            self.assertEqual(order.status, "shipping")
 
         # 4. Webhook GHN cập nhật giao thành công
         wh_client = Client()

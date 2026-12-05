@@ -342,7 +342,7 @@
             currentFee = fee || 0;
             const total = Math.max(0, subtotal - discount + currentFee);
             if (shipLabel) {
-                shipLabel.textContent = isGhn ? 'Phí Giao Hàng Nhanh (GHN):' : 'Phí vận chuyển tiêu chuẩn:';
+                shipLabel.textContent = isGhn ? 'Phí Giao Hàng Hỏa Tốc:' : 'Phí vận chuyển tiêu chuẩn:';
             }
             if (shipFeeEl) {
                 shipFeeEl.textContent = currentFee > 0 ? currentFee + '₫' : '0₫ (Miễn phí)';
@@ -394,7 +394,7 @@
             const url = new URL(fs.dataset.feeUrl, window.location.origin);
             url.searchParams.set('district_id', distSel.value);
             if (wardSel && wardSel.value) url.searchParams.set('ward_code', wardSel.value);
-            if (feeStatus) feeStatus.textContent = 'Đang tính cước Giao Hàng Nhanh...';
+            if (feeStatus) feeStatus.textContent = 'Đang tính cước Giao Hàng Hỏa Tốc...';
             fetch(url.toString())
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
@@ -403,13 +403,13 @@
                         updateTotals(fee, true);
                         if (feeStatus) {
                             feeStatus.textContent = res.is_live
-                                ? 'Cước GHN thực tế: ' + fee + '₫'
-                                : 'Cước GHN ước tính: ' + fee + '₫';
+                                ? 'Cước Giao Hàng Hỏa Tốc: ' + fee + '₫'
+                                : 'Cước Giao Hàng Hỏa Tốc (ước tính): ' + fee + '₫';
                         }
                     }
                 })
                 .catch(function () {
-                    if (feeStatus) feeStatus.textContent = 'Không lấy được cước GHN lúc này.';
+                    if (feeStatus) feeStatus.textContent = 'Không lấy được cước Giao Hàng Hỏa Tốc lúc này.';
                 });
         }
 

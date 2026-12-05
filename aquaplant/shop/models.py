@@ -609,7 +609,7 @@ class Order(models.Model):
     ]
     SHIPPING_PROVIDER_CHOICES = [
         ("internal", "Giao tiêu chuẩn AquaPlant"),
-        ("ghn", "Giao Hàng Nhanh (GHN)"),
+        ("ghn", "Giao Hàng Hỏa Tốc"),
     ]
 
     order_code = models.CharField(max_length=30, unique=True, verbose_name="Mã đơn hàng")
