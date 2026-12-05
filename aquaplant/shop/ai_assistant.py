@@ -201,10 +201,23 @@ class DeskScanResult(BaseModel):
         description="Ước lượng khoảng trống bề ngang có thể đặt bể (ví dụ: 'Khoảng 35 - 45 cm')."
     )
     recommended_tank: TankRecommendation
+    tabletop_surface_box: Optional[List[int]] = Field(
+        default=None,
+        description=(
+            "4 integer coordinates [ymin, xmin, ymax, xmax] (0..1000) tightly enclosing ONLY the flat top horizontal "
+            "wooden/stone surface of the desk or cabinet (from its back edge ymin down to its front top edge ymax, "
+            "and left edge xmin to right edge xmax). NEVER include the vertical front apron/drawers, legs, chair, or floor."
+        ),
+    )
+    preferred_horizontal_zone: Literal["left", "center", "right"] = Field(
+        default="center",
+        description="Vùng trống đẹp nhất theo chiều ngang trên mặt bàn để đặt bể ('left', 'center' hoặc 'right').",
+    )
     placement_box: List[int] = Field(
         description=(
-            "4 số nguyên chuẩn hóa [ymin, xmin, ymax, xmax] trong khoảng 0..1000 khoanh vùng vị trí đặt bể "
-            "đẹp nhất trên bàn."
+            "4 số nguyên chuẩn hóa [ymin, xmin, ymax, xmax] (0..1000) biểu diễn hình chiếu 2D của THÂN BỂ KÍNH "
+            "đứng trên mặt bàn: cạnh đáy ymax chạm đúng lên mặt phẳng tabletop_surface_box, "
+            "còn cạnh trên ymin vươn lên khoảng không khí trống phía trên mặt bàn."
         )
     )
     placement_tips: List[str] = Field(
@@ -247,8 +260,10 @@ SYSTEM_INSTRUCTION = (
     "1. CHỈ được chọn `product_id`, `recommended_preset_id` và `alternative_preset_ids` có trong danh sách "
     "JSON cửa hàng cung cấp; "
     "tuyệt đối không tự bịa tên sản phẩm hoặc ID ngoài danh mục.\n"
-    "2. Tọa độ `placement_box` phải theo thứ tự [ymin, xmin, ymax, xmax] thang 0..1000 nằm gọn trên bề mặt "
-    "đặt bể trong ảnh.\n"
+    "2. Quan sát thật kỹ để khoanh `tabletop_surface_box` là TOÀN BỘ bề mặt phẳng nằm ngang trên cùng của mặt bàn "
+    "(từ mép sau tới mép trước mặt bàn, từ mép trái sang mép phải, KHÔNG gồm mặt yếm trước/ngăn kéo/chân bàn/ghế) và chọn "
+    "`preferred_horizontal_zone` ('left', 'center', 'right'). Sau đó xuất `placement_box` theo thứ tự "
+    "[ymin, xmin, ymax, xmax] thang 0..1000 mô tả THÂN BỂ KÍNH ĐỨNG TRÊN MẶT BÀN.\n"
     "3. Không khẳng định đo chính xác tuyệt đối đến từng mm nếu thiếu thông số đầu vào; luôn ước lượng hợp "
     "lý dựa theo vật tham chiếu (laptop, bàn phím, ly, mép bàn).\n"
     "4. Tất cả nội dung tư vấn (trừ `render_scene_prompt`) viết bằng tiếng Việt tự nhiên, rõ ràng, súc tích."
@@ -454,20 +469,85 @@ def log_ai_usage(action_type, user=None, ip_hash="", model_used="", status="succ
 # ------------------------------------------------------------------------------
 # 3. PHÂN TÍCH ẢNH GÓC BÀN VỚI GEMINI-4-HYDROGEN (+ FALLBACK GEMINI-3.8-FLASH)
 # ------------------------------------------------------------------------------
-def sanitize_placement_box(raw_box):
-    """Chuẩn hóa tọa độ [ymin, xmin, ymax, xmax] về phạm vi [0..1000] hợp lệ."""
-    default_box = [350, 250, 750, 750]
+def _parse_valid_box(raw_box, min_size=20):
+    """Kiểm tra & chuẩn hóa hộp [ymin, xmin, ymax, xmax] về [0..1000], trả về None nếu không hợp lệ."""
     if not isinstance(raw_box, (list, tuple)) or len(raw_box) != 4:
-        return default_box
+        return None
     try:
         vals = [max(0, min(1000, int(round(float(v))))) for v in raw_box]
     except (TypeError, ValueError):
-        return default_box
-
+        return None
     ymin, xmin, ymax, xmax = vals
-    if ymin >= ymax or xmin >= xmax or (ymax - ymin) < 50 or (xmax - xmin) < 50:
-        return default_box
+    if ymin >= ymax or xmin >= xmax or (ymax - ymin) < min_size or (xmax - xmin) < min_size:
+        return None
     return [ymin, xmin, ymax, xmax]
+
+
+def _parse_tank_aspect_ratio(tank_size_cm):
+    """Tính tỷ lệ height/width của bể từ chuỗi kích thước (VD: '45 x 28 x 30 cm' -> 30/45)."""
+    import re
+
+    nums = [int(n) for n in re.findall(r"\d{2,3}", str(tank_size_cm or "")) if 10 <= int(n) <= 200]
+    if len(nums) >= 3 and nums[0] > 0:
+        ratio = nums[2] / nums[0]
+        return max(0.55, min(0.85, ratio))
+    return 0.66
+
+
+def compute_tank_box_from_tabletop(tabletop_box, zone="center", tank_size_cm="", tank_scale="balanced"):
+    """Tính toán khung thân bể cân đối, đáy neo chắc trên mặt phẳng mặt bàn."""
+    tbox = _parse_valid_box(tabletop_box, min_size=20)
+    if tbox is None:
+        return None
+    t_ymin, t_xmin, t_ymax, t_xmax = tbox
+    table_w = t_xmax - t_xmin
+    table_d = t_ymax - t_ymin
+    if table_w < 80:
+        return None
+
+    # Nếu bề sâu mặt bàn bị AI khoanh quá lớn (dễ dính mặt yếm), chỉ lấy dải mặt trên hợp lý
+    eff_depth = min(table_d, 160)
+    ymax = min(980, t_ymin + max(18, int(eff_depth * 0.72)))
+
+    scale_ratio = {"compact": 0.34, "statement": 0.58}.get(tank_scale, 0.44)
+    raw_w = int(table_w * scale_ratio)
+    if table_w >= 260:
+        min_w = max(160, int(table_w * 0.30))
+        max_w = min(580, int(table_w * 0.65))
+        box_w = max(min_w, min(max_w, raw_w))
+    else:
+        box_w = max(80, min(table_w, int(table_w * 0.75)))
+
+    aspect = _parse_tank_aspect_ratio(tank_size_cm)
+    box_h = max(130, min(320, int(box_w * aspect)))
+    ymin = max(25, ymax - box_h)
+    if ymin >= ymax - 50:
+        ymax = min(980, ymin + 130)
+
+    margin = max(10, int(table_w * 0.08))
+    if zone == "left":
+        xmin = t_xmin + margin
+    elif zone == "right":
+        xmin = t_xmax - box_w - margin
+    else:
+        xmin = t_xmin + (table_w - box_w) // 2
+
+    xmin = max(t_xmin, min(t_xmax - box_w, xmin))
+    xmax = xmin + box_w
+    return [ymin, xmin, ymax, xmax]
+
+
+def sanitize_placement_box(raw_box, tabletop_box=None, zone="center", tank_size_cm=""):
+    """Chuẩn hóa tọa độ [ymin, xmin, ymax, xmax] về [0..1000], ưu tiên neo hình học theo tabletop_box."""
+    computed = compute_tank_box_from_tabletop(tabletop_box, zone=zone, tank_size_cm=tank_size_cm)
+    if computed is not None:
+        return computed
+
+    default_box = [350, 250, 750, 750]
+    box = _parse_valid_box(raw_box, min_size=50)
+    if box is None:
+        return default_box
+    return box
 
 
 def _extract_width_cm(width_text):
@@ -545,13 +625,21 @@ def _ground_recommendations(parsed: DeskScanResult, catalog_products, catalog_pr
     preset_id = candidate_preset_ids[0] if candidate_preset_ids else None
     placement_tips = [t.strip() for t in parsed.placement_tips if t and t.strip()][:4]
 
+    valid_tabletop = _parse_valid_box(parsed.tabletop_surface_box, min_size=20)
     return {
         "space_summary": parsed.space_summary.strip(),
         "lighting_assessment": parsed.lighting_assessment.strip(),
         "detected_style": parsed.detected_style.strip(),
         "estimated_free_width_cm": parsed.estimated_free_width_cm.strip(),
         "recommended_tank": parsed.recommended_tank.model_dump(),
-        "placement_box": sanitize_placement_box(parsed.placement_box),
+        "tabletop_surface_box": valid_tabletop,
+        "preferred_horizontal_zone": parsed.preferred_horizontal_zone,
+        "placement_box": sanitize_placement_box(
+            parsed.placement_box,
+            valid_tabletop,
+            zone=parsed.preferred_horizontal_zone,
+            tank_size_cm=parsed.recommended_tank.size_cm,
+        ),
         "placement_tips": placement_tips,
         "suggested_co2": parsed.suggested_co2,
         "suggested_light": parsed.suggested_light,
@@ -609,7 +697,7 @@ def analyze_desk_with_gemini(image_bytes, catalog_products, catalog_presets, des
     models_to_try = models_to_try[:3]
 
     last_error = None
-    vision_bytes = resize_jpeg_bytes(image_bytes, max_dim=768, quality=76)
+    vision_bytes = resize_jpeg_bytes(image_bytes, max_dim=1024, quality=82)
     b64_image = base64.b64encode(vision_bytes).decode("utf-8")
     schema = DeskScanResult.model_json_schema()
     configured_thinking = getattr(settings, "GEMINI_VISION_THINKING_LEVEL", "low") or "low"
@@ -634,7 +722,7 @@ def analyze_desk_with_gemini(image_bytes, catalog_products, catalog_presets, des
                             "type": "image",
                             "data": b64_image,
                             "mime_type": "image/jpeg",
-                            "resolution": "medium",
+                            "resolution": "high",
                         },
                     ],
                     generation_config=gen_cfg,
@@ -739,12 +827,15 @@ def _build_tank_edit_prompt(
     tank_template_name="",
     placement_position="auto",
     tank_scale="balanced",
+    lighting_assessment="",
 ):
     pos_phrase, scale_phrase = _describe_placement_natural(placement_box, placement_position, tank_scale)
     plants_desc = ", ".join(plant_names) if plant_names else "Anubias nana, Java fern, lush green foreground carpet"
     size_desc = tank_info.get("size_cm", "30x20x25 cm")
     style_desc = tank_info.get("style_name", "Nature aquascape")
     scene_detail = render_scene_prompt or f"a crystal-clear rimless glass aquascape tank ({size_desc}, {style_desc})"
+    clean_lighting = re.sub(r"\s+", " ", str(lighting_assessment or "")).strip()
+    lighting_context_line = f" Room lighting context: {clean_lighting}." if clean_lighting else ""
 
     if has_tank_template:
         ref_label = f" ({tank_template_name})" if tank_template_name else ""
@@ -755,7 +846,9 @@ def _build_tank_edit_prompt(
             "tabletop geometry, background tiles, walls, lighting, shadows, and every surrounding item "
             "100% preserved. "
             f"Place a real-world ADA-style frameless ultra-clear low-iron glass aquarium ({size_desc}, {style_desc}), "
-            f"resting flat on a thin 3mm matte black foam leveling mat, {pos_phrase} with {scale_phrase}. "
+            f"resting directly and flush on the bare tabletop surface with NO black mat, NO foam leveling pad, "
+            f"NO rubber sheet, and NO cloth underneath — only a crisp, subtle ambient occlusion contact shadow where "
+            f"the clear glass bottom meets the tabletop, {pos_phrase} with {scale_phrase}. "
             "ALIGN 3D PERSPECTIVE STRICTLY TO IMAGE 1: the aquarium's front, side, and back glass edges "
             "must run parallel to "
             "the real tabletop edges and follow Image 1's exact elevated downward camera angle, cleanly "
@@ -768,25 +861,32 @@ def _build_tank_edit_prompt(
             "copy any bulky black plastic hood, "
             "wires, external equipment, stand, or dark room walls from Image 2, and NEVER paste Image 2 as "
             "a flat skewed cutout. "
-            "OPTICAL RELIGHTING: harmonize exposure, white balance, and highlights so the aquarium belongs "
-            "natively inside Image 1's bright daylight room, "
-            "casting soft natural contact & directional shadows onto the wood tabletop beneath the mat, "
-            "plus subtle table/room glass reflections. "
+            "OPTICAL RELIGHTING & WATER REALISM: match the exact color temperature (white balance), exposure, "
+            "contrast, and directional light of Image 1 so the aquarium belongs natively inside this room"
+            f"{lighting_context_line} Render optically neutral crystal-clear water with realistic glass refraction "
+            "(NO neon green tint and NO artificial cyan cast), natural botanical greens (not oversaturated), "
+            "subtle reflections of the room/windows on the front glass panel, soft directional shadows on the "
+            "tabletop, and a gentle warm/neutral glow cast from the slim LED bar onto the nearby table surface. "
             "Single authentic smartphone photograph quality, sharp focus, no floating artifacts, no text, "
             "no watermarks."
         )
 
     return (
         f"Photorealistic interior photo editing: Using the provided photo as the immutable base scene, "
-        f"place {scene_detail} resting flat on a thin matte black leveling mat, {pos_phrase} with {scale_phrase}. "
+        f"place {scene_detail} resting directly and flush on the bare tabletop surface with NO black mat, "
+        f"NO foam pad, and NO cloth underneath — only a crisp, subtle contact shadow where the clear glass "
+        f"meets the table, {pos_phrase} with {scale_phrase}. "
         "Align all aquarium edges strictly parallel to the tabletop perspective lines and match the exact "
         "elevated camera angle, "
         "showing the clear top water surface and a sleek minimalist slim LED aquarium bar light above the "
         "rimless ultra-clear glass tank. "
-        f"Inside the aquarium, arrange thriving {plants_desc} over dark aquasoil with natural stones or driftwood. "
-        "Match Image 1's bright ambient room exposure, soft contact shadows on the table, and subtle glass "
-        "reflections, "
-        f"keeping every surrounding object, table texture, and background wall completely intact."
+        f"Inside the aquarium, arrange these specific aquatic plants in natural layered aquascaping zones "
+        f"(foreground carpet, midground hardscape accents, background stems): {plants_desc} over dark aquasoil "
+        f"with natural driftwood and stones. "
+        "Match Image 1's exact color temperature (white balance), exposure, and directional light"
+        f"{lighting_context_line} Render optically neutral crystal-clear water (NO neon green or artificial cyan "
+        "cast), natural botanical greens, subtle room reflections on the front glass, and soft contact shadows "
+        f"on the table, keeping every surrounding object, table texture, and background wall completely intact."
     )
 
 
@@ -822,6 +922,7 @@ def render_tank_preview_with_agnes(
     tank_template_name="",
     placement_position="auto",
     tank_scale="balanced",
+    lighting_assessment="",
 ):
     """
     Gọi Agnes AI (`POST /v1/images/generations`) dùng model `agnes-image-2.5-flash`
@@ -853,6 +954,7 @@ def render_tank_preview_with_agnes(
         tank_template_name=tank_template_name,
         placement_position=placement_position,
         tank_scale=tank_scale,
+        lighting_assessment=lighting_assessment,
     )
     aspect_ratio = _detect_aspect_ratio(desk_image_bytes)
     image_size = getattr(settings, "AGNES_IMAGE_SIZE", "1K") or "1K"
@@ -929,6 +1031,7 @@ def render_tank_preview_with_nano_banana(
     tank_template_name="",
     placement_position="auto",
     tank_scale="balanced",
+    lighting_assessment="",
 ):
     """
     Dùng `gemini-nano-banana-2.1` chỉnh sửa / ghép ảnh đa nguồn để đặt mẫu bể thủy sinh
@@ -947,6 +1050,7 @@ def render_tank_preview_with_nano_banana(
         tank_template_name=tank_template_name,
         placement_position=placement_position,
         tank_scale=tank_scale,
+        lighting_assessment=lighting_assessment,
     )
 
     input_parts = [
@@ -1006,6 +1110,7 @@ def render_tank_preview(
     tank_template_name="",
     placement_position="auto",
     tank_scale="balanced",
+    lighting_assessment="",
 ):
     """Điều phối ghép/vẽ ảnh phối cảnh đặt bể theo nhà cung cấp đang cấu hình (Agnes / Gemini)."""
     provider, _ = get_active_image_provider_and_model()
@@ -1020,6 +1125,7 @@ def render_tank_preview(
             tank_template_name=tank_template_name,
             placement_position=placement_position,
             tank_scale=tank_scale,
+            lighting_assessment=lighting_assessment,
         )
     if provider == "gemini":
         return render_tank_preview_with_nano_banana(
@@ -1032,6 +1138,7 @@ def render_tank_preview(
             tank_template_name=tank_template_name,
             placement_position=placement_position,
             tank_scale=tank_scale,
+            lighting_assessment=lighting_assessment,
         )
     raise RuntimeError("Chưa cấu hình AGNES_API_KEY hoặc GEMINI_API_KEY cho tính năng vẽ phối cảnh.")
 

@@ -42,6 +42,7 @@ from .ai_assistant import (
     prepare_desk_image_bytes,
     render_tank_preview,
     reserve_ai_action_slot,
+    sanitize_placement_box,
 )
 from .forms import CustomPasswordChangeForm
 from .inventory import transition_order_status
@@ -369,7 +370,17 @@ def ai_desk_scan_view(request):
             "image_bytes": image_bytes,
             "recommended_tank": analysis["recommended_tank"],
             "placement_box": analysis["placement_box"],
+            "lighting_assessment": analysis.get("lighting_assessment", ""),
             "plant_names": [item["name"] for item in hydrated_products],
+            "plant_specs": [
+                {
+                    "id": item["id"],
+                    "name": item["name"],
+                    "scientific_name": item.get("scientific_name", ""),
+                    "layer_role": item.get("layer_role", ""),
+                }
+                for item in hydrated_products
+            ],
             "render_scene_prompt": analysis.get("render_scene_prompt", ""),
             "default_preset_id": preset_id,
         },
@@ -394,6 +405,8 @@ def ai_desk_scan_view(request):
                 "detected_style": analysis["detected_style"],
                 "estimated_free_width_cm": analysis["estimated_free_width_cm"],
                 "recommended_tank": analysis["recommended_tank"],
+                "tabletop_surface_box": analysis.get("tabletop_surface_box"),
+                "preferred_horizontal_zone": analysis.get("preferred_horizontal_zone", "center"),
                 "placement_box": analysis["placement_box"],
                 "placement_tips": analysis["placement_tips"],
                 "suggested_co2": analysis["suggested_co2"],
@@ -458,6 +471,9 @@ def ai_desk_render_view(request):
     raw_preset_id = ""
     placement_position = "auto"
     tank_scale = "balanced"
+    render_mode = ""
+    raw_selected_plant_ids = None
+    raw_custom_box = None
     if (request.content_type or "").lower().startswith("application/json"):
         try:
             body_data = json.loads((request.body or b"").decode("utf-8"))
@@ -467,6 +483,9 @@ def ai_desk_render_view(request):
                     raw_preset_id = str(body_data.get("preset_id")).strip()
                 placement_position = str(body_data.get("placement_position") or "auto").strip().lower()
                 tank_scale = str(body_data.get("tank_scale") or "balanced").strip().lower()
+                render_mode = str(body_data.get("render_mode") or "").strip().lower()
+                raw_selected_plant_ids = body_data.get("selected_plant_ids")
+                raw_custom_box = body_data.get("custom_placement_box")
         except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
             context_token = ""
             raw_preset_id = ""
@@ -475,6 +494,22 @@ def ai_desk_render_view(request):
         raw_preset_id = (request.POST.get("preset_id") or "").strip()
         placement_position = (request.POST.get("placement_position") or "auto").strip().lower()
         tank_scale = (request.POST.get("tank_scale") or "balanced").strip().lower()
+        render_mode = (request.POST.get("render_mode") or "").strip().lower()
+        raw_selected_str = (request.POST.get("selected_plant_ids") or "").strip()
+        if raw_selected_str:
+            try:
+                raw_selected_plant_ids = json.loads(raw_selected_str)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raw_selected_plant_ids = None
+        raw_custom_box_str = (request.POST.get("custom_placement_box") or "").strip()
+        if raw_custom_box_str:
+            try:
+                raw_custom_box = json.loads(raw_custom_box_str)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raw_custom_box = None
+
+    if render_mode not in ("custom_plants", "preset"):
+        render_mode = "preset"
 
     if placement_position not in ("auto", "center", "left", "right"):
         placement_position = "auto"
@@ -501,17 +536,21 @@ def ai_desk_render_view(request):
         )
 
     selected_preset = None
-    target_preset_id = None
-    if raw_preset_id.isdigit():
-        target_preset_id = int(raw_preset_id)
-    elif cached_ctx.get("default_preset_id"):
-        target_preset_id = cached_ctx["default_preset_id"]
+    if render_mode != "custom_plants":
+        target_preset_id = None
+        if raw_preset_id.isdigit():
+            target_preset_id = int(raw_preset_id)
+        elif cached_ctx.get("default_preset_id"):
+            target_preset_id = cached_ctx["default_preset_id"]
 
-    if target_preset_id:
-        selected_preset = LayoutPreset.objects.filter(id=target_preset_id).first()
+        if target_preset_id:
+            selected_preset = LayoutPreset.objects.filter(id=target_preset_id).first()
 
     tank_template_bytes = selected_preset.get_local_image_bytes(max_dim=1024) if selected_preset else None
     tank_template_name = selected_preset.name if (selected_preset and tank_template_bytes) else ""
+    effective_render_mode = "preset" if (render_mode != "custom_plants" and tank_template_bytes) else (
+        "custom_plants" if render_mode == "custom_plants" else "preset"
+    )
 
     effective_tank_info = dict(cached_ctx.get("recommended_tank") or {})
     if selected_preset and tank_template_bytes:
@@ -522,6 +561,28 @@ def ai_desk_render_view(request):
                 "width_cm": selected_preset.tank_width_cm,
             }
         )
+
+    # Chuẩn bị danh sách cây chi tiết (tên + tên khoa học + tầng trồng) khi dựng bể từ cây đã chọn
+    effective_plant_names = list(cached_ctx.get("plant_names") or [])
+    plant_specs = list(cached_ctx.get("plant_specs") or [])
+    if effective_render_mode == "custom_plants" and plant_specs:
+        selected_id_set = set()
+        if isinstance(raw_selected_plant_ids, (list, tuple)):
+            for pid in raw_selected_plant_ids:
+                try:
+                    selected_id_set.add(int(pid))
+                except (TypeError, ValueError):
+                    continue
+        chosen_specs = [sp for sp in plant_specs if not selected_id_set or sp.get("id") in selected_id_set]
+        if not chosen_specs:
+            chosen_specs = plant_specs
+        formatted_specs = []
+        for sp in chosen_specs:
+            sci = f" ({sp['scientific_name']})" if sp.get("scientific_name") else ""
+            role = f" [{sp['layer_role']}]" if sp.get("layer_role") else ""
+            formatted_specs.append(f"{sp.get('name', '')}{sci}{role}".strip())
+        if formatted_specs:
+            effective_plant_names = formatted_specs
 
     allowed, quota_err, quota, usage_log = reserve_ai_action_slot(
         "render",
@@ -534,17 +595,22 @@ def ai_desk_render_view(request):
 
     record_rate_limit_hit("ai_render", ip, 600)
 
+    effective_placement_box = cached_ctx.get("placement_box")
+    if isinstance(raw_custom_box, (list, tuple)) and len(raw_custom_box) == 4:
+        effective_placement_box = sanitize_placement_box(raw_custom_box)
+
     try:
         b64_data, mime_type, actual_model = render_tank_preview(
             desk_image_bytes=cached_ctx["image_bytes"],
             tank_info=effective_tank_info,
-            plant_names=cached_ctx.get("plant_names", []),
-            placement_box=cached_ctx.get("placement_box"),
+            plant_names=effective_plant_names,
+            placement_box=effective_placement_box,
             render_scene_prompt=cached_ctx.get("render_scene_prompt", ""),
             tank_template_image_bytes=tank_template_bytes,
             tank_template_name=tank_template_name,
             placement_position=placement_position,
             tank_scale=tank_scale,
+            lighting_assessment=cached_ctx.get("lighting_assessment", ""),
         )
     except GEMINI_CALL_ERRORS as exc:
         logger.warning("ai_desk_render_view failed: %s", exc)
@@ -600,6 +666,8 @@ def ai_desk_render_view(request):
         {
             "success": True,
             "model_used": actual_model,
+            "render_mode": effective_render_mode,
+            "used_plants": effective_plant_names,
             "multi_image_composite": bool(tank_template_bytes),
             "used_preset": used_preset_payload,
             "image_data_url": f"data:{mime_type};base64,{b64_data}",

@@ -66,8 +66,169 @@
     let activePresetData = null;
     let activePlacementPos = 'auto';
     let activeTankScale = 'balanced';
+    let activeRenderMode = 'custom_plants';
+    let selectedPlantIds = new Set();
+    let recommendedPlantList = [];
     let latestRenderedDataUrl = '';
+    let aiDefaultBox = [350, 250, 750, 750];
+    let currentPlacementBox = [350, 250, 750, 750];
+    let activeTabletopBox = null;
+    let activePreferredZone = 'center';
+    let activeTankAspect = 0.66;
     const PENDING_SCAN_STORAGE_KEY = 'aquaplant_pending_ai_scan';
+
+    const placementStage = document.getElementById('ai-annotated-stage');
+    const placementOverlay = document.getElementById('ai-placement-overlay');
+    const placementLabel = document.getElementById('ai-placement-label');
+    const placementResizeHandle = document.getElementById('ai-placement-resize');
+    const resetBoxBtn = document.getElementById('ai-reset-box-btn');
+
+    function parseTankAspectRatio(sizeText) {
+        const nums = String(sizeText || '').match(/\d{2,3}/g) || [];
+        const valid = nums.map(Number).filter(function (n) { return n >= 10 && n <= 200; });
+        if (valid.length >= 3 && valid[0] > 0) {
+            return Math.max(0.55, Math.min(0.85, valid[2] / valid[0]));
+        }
+        return 0.66;
+    }
+
+    function computeBoxFromTabletop(tabletopBox, zone, scale) {
+        if (!Array.isArray(tabletopBox) || tabletopBox.length !== 4) return null;
+        const tYmin = Math.max(0, Math.min(980, Number(tabletopBox[0]) || 0));
+        const tXmin = Math.max(0, Math.min(980, Number(tabletopBox[1]) || 0));
+        const tYmax = Math.max(tYmin + 20, Math.min(1000, Number(tabletopBox[2]) || 0));
+        const tXmax = Math.max(tXmin + 80, Math.min(1000, Number(tabletopBox[3]) || 0));
+        const tableW = tXmax - tXmin;
+        const tableD = tYmax - tYmin;
+        if (tableW < 80) return null;
+
+        const effDepth = Math.min(tableD, 160);
+        let ymax = Math.min(980, tYmin + Math.max(18, Math.round(effDepth * 0.72)));
+
+        const scaleMap = { compact: 0.34, balanced: 0.44, statement: 0.58 };
+        const rawW = Math.round(tableW * (scaleMap[scale] || 0.44));
+        let boxW;
+        if (tableW >= 260) {
+            const minW = Math.max(160, Math.round(tableW * 0.30));
+            const maxW = Math.min(580, Math.round(tableW * 0.65));
+            boxW = Math.max(minW, Math.min(maxW, rawW));
+        } else {
+            boxW = Math.max(80, Math.min(tableW, Math.round(tableW * 0.75)));
+        }
+
+        const boxH = Math.max(130, Math.min(320, Math.round(boxW * activeTankAspect)));
+        const ymin = Math.max(25, ymax - boxH);
+        if (ymin >= ymax - 50) ymax = Math.min(980, ymin + 130);
+
+        const margin = Math.max(10, Math.round(tableW * 0.08));
+        const effZone = zone === 'auto' ? (activePreferredZone || 'center') : zone;
+        let xmin;
+        if (effZone === 'left') {
+            xmin = tXmin + margin;
+        } else if (effZone === 'right') {
+            xmin = tXmax - boxW - margin;
+        } else {
+            xmin = tXmin + Math.floor((tableW - boxW) / 2);
+        }
+        xmin = Math.max(tXmin, Math.min(tXmax - boxW, xmin));
+        return [ymin, xmin, ymax, xmin + boxW];
+    }
+
+    function syncOverlayFromControls() {
+        if (!activeTabletopBox) return;
+        const nextBox = computeBoxFromTabletop(activeTabletopBox, activePlacementPos, activeTankScale);
+        if (nextBox) {
+            applyPlacementBox(nextBox);
+            if (resetBoxBtn) {
+                resetBoxBtn.classList.toggle('hidden', !isBoxModified(currentPlacementBox, aiDefaultBox));
+            }
+        }
+    }
+
+    function applyPlacementBox(box) {
+        if (!placementOverlay || !Array.isArray(box) || box.length !== 4) return;
+        const ymin = Math.max(0, Math.min(920, Math.round(Number(box[0]) || 0)));
+        const xmin = Math.max(0, Math.min(920, Math.round(Number(box[1]) || 0)));
+        const ymax = Math.max(ymin + 80, Math.min(1000, Math.round(Number(box[2]) || 0)));
+        const xmax = Math.max(xmin + 80, Math.min(1000, Math.round(Number(box[3]) || 0)));
+        currentPlacementBox = [ymin, xmin, ymax, xmax];
+        placementOverlay.style.top = (ymin / 10) + '%';
+        placementOverlay.style.left = (xmin / 10) + '%';
+        placementOverlay.style.height = ((ymax - ymin) / 10) + '%';
+        placementOverlay.style.width = ((xmax - xmin) / 10) + '%';
+        if (placementLabel) {
+            placementLabel.className = ymin < 70
+                ? 'absolute top-0 left-0 bg-[#2F5C3E] text-white text-[10px] font-bold px-2 py-0.5 shadow-sm whitespace-nowrap pointer-events-none'
+                : 'absolute bottom-full mb-1 left-0 bg-[#2F5C3E] text-white text-[10px] font-bold px-2 py-0.5 shadow-sm whitespace-nowrap pointer-events-none';
+        }
+    }
+
+    function isBoxModified(a, b) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== 4 || b.length !== 4) return false;
+        return a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2] || a[3] !== b[3];
+    }
+
+    if (resetBoxBtn) {
+        resetBoxBtn.addEventListener('click', function () {
+            applyPlacementBox(aiDefaultBox);
+            resetBoxBtn.classList.add('hidden');
+        });
+    }
+
+    if (placementStage && placementOverlay) {
+        let dragState = null;
+
+        function startDrag(mode, e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const rect = placementStage.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            dragState = {
+                mode: mode,
+                startX: e.clientX,
+                startY: e.clientY,
+                stageW: rect.width,
+                stageH: rect.height,
+                startBox: currentPlacementBox.slice(),
+            };
+        }
+
+        placementOverlay.addEventListener('pointerdown', function (e) {
+            if (placementResizeHandle && e.target === placementResizeHandle) return;
+            startDrag('move', e);
+        });
+
+        if (placementResizeHandle) {
+            placementResizeHandle.addEventListener('pointerdown', function (e) {
+                startDrag('resize', e);
+            });
+        }
+
+        window.addEventListener('pointermove', function (e) {
+            if (!dragState) return;
+            const dx = Math.round(((e.clientX - dragState.startX) / dragState.stageW) * 1000);
+            const dy = Math.round(((e.clientY - dragState.startY) / dragState.stageH) * 1000);
+            const b = dragState.startBox;
+            if (dragState.mode === 'move') {
+                const bh = b[2] - b[0];
+                const bw = b[3] - b[1];
+                const ny = Math.max(0, Math.min(1000 - bh, b[0] + dy));
+                const nx = Math.max(0, Math.min(1000 - bw, b[1] + dx));
+                applyPlacementBox([ny, nx, ny + bh, nx + bw]);
+            } else {
+                const nyMax = Math.max(b[0] + 80, Math.min(1000, b[2] + dy));
+                const nxMax = Math.max(b[1] + 80, Math.min(1000, b[3] + dx));
+                applyPlacementBox([b[0], b[1], nyMax, nxMax]);
+            }
+            if (resetBoxBtn) {
+                resetBoxBtn.classList.toggle('hidden', !isBoxModified(currentPlacementBox, aiDefaultBox));
+            }
+        });
+
+        window.addEventListener('pointerup', function () {
+            dragState = null;
+        });
+    }
 
     function savePendingScan() {
         if (!latestScanData || !activeRenderContextToken) return;
@@ -101,8 +262,14 @@
         });
     }
 
-    bindPillGroup('.ai-pos-btn', 'pos', function (v) { activePlacementPos = v; });
-    bindPillGroup('.ai-scale-btn', 'scale', function (v) { activeTankScale = v; });
+    bindPillGroup('.ai-pos-btn', 'pos', function (v) {
+        activePlacementPos = v;
+        syncOverlayFromControls();
+    });
+    bindPillGroup('.ai-scale-btn', 'scale', function (v) {
+        activeTankScale = v;
+        syncOverlayFromControls();
+    });
 
     const sliderRange = document.getElementById('ai-slider-range');
     const sliderBeforeLayer = document.getElementById('ai-slider-before-layer');
@@ -311,34 +478,114 @@
         });
     }
 
-    function buildProductCard(prod, csrfToken) {
-        const card = document.createElement('div');
-        card.className = 'bg-white border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-[#3D6B4E] transition';
+    function updateCustomPlantsSummary() {
+        const countBadge = document.getElementById('ai-selected-plants-count');
+        const summaryBox = document.getElementById('ai-custom-plants-summary');
+        const chosen = recommendedPlantList.filter(function (p) { return selectedPlantIds.has(p.id); });
+        if (countBadge) {
+            countBadge.textContent = 'Đã chọn ' + chosen.length + ' cây để phối vào bể';
+        }
+        if (summaryBox) {
+            summaryBox.textContent = '';
+            if (chosen.length === 0) {
+                const warn = document.createElement('span');
+                warn.className = 'text-rose-700 font-semibold';
+                warn.textContent = 'Bạn chưa tích chọn cây nào. Hãy tích ít nhất 1 loài cây ở mục trên hoặc chuyển sang chế độ ghép Combo có sẵn.';
+                summaryBox.appendChild(warn);
+            } else {
+                const label = document.createElement('strong');
+                label.textContent = 'Các cây sẽ dựng vào bể: ';
+                summaryBox.appendChild(label);
+                summaryBox.appendChild(document.createTextNode(
+                    chosen.map(function (p) {
+                        return p.name + (p.layer_role ? ' (' + p.layer_role + ')' : '');
+                    }).join(' · ')
+                ));
+            }
+        }
+    }
 
-        const left = document.createElement('div');
-        left.className = 'flex items-center gap-4';
+    function setRenderMode(mode) {
+        activeRenderMode = mode === 'preset' ? 'preset' : 'custom_plants';
+        const btnPlants = document.getElementById('btn-render-mode-plants');
+        const btnPreset = document.getElementById('btn-render-mode-preset');
+        const customSummary = document.getElementById('ai-custom-plants-summary');
+        const presetWrap = document.getElementById('ai-preset-picker-wrap');
+        const btnLabel = document.getElementById('ai-render-btn-label');
+
+        const isPlants = activeRenderMode === 'custom_plants';
+        if (btnPlants) {
+            btnPlants.className = isPlants
+                ? 'px-3 py-1.5 border border-[#3D6B4E] bg-[#3D6B4E] text-white font-bold transition cursor-pointer'
+                : 'px-3 py-1.5 border border-slate-300 bg-white text-slate-700 hover:border-[#3D6B4E] font-semibold transition cursor-pointer';
+        }
+        if (btnPreset) {
+            btnPreset.className = !isPlants
+                ? 'px-3 py-1.5 border border-[#3D6B4E] bg-[#3D6B4E] text-white font-bold transition cursor-pointer'
+                : 'px-3 py-1.5 border border-slate-300 bg-white text-slate-700 hover:border-[#3D6B4E] font-semibold transition cursor-pointer';
+        }
+        if (customSummary) customSummary.classList.toggle('hidden', !isPlants);
+        if (presetWrap) {
+            const hasPresets = Boolean(presetWrap.dataset.hasPresets === '1');
+            presetWrap.classList.toggle('hidden', isPlants || !hasPresets);
+        }
+        if (btnLabel) {
+            btnLabel.textContent = isPlants ? 'Dựng Bể Theo Các Cây Đã Chọn' : 'Ghép Mẫu Combo Này Lên Bàn';
+        }
+        updateCustomPlantsSummary();
+    }
+
+    const modePlantsBtn = document.getElementById('btn-render-mode-plants');
+    const modePresetBtn = document.getElementById('btn-render-mode-preset');
+    if (modePlantsBtn) modePlantsBtn.addEventListener('click', function () { setRenderMode('custom_plants'); });
+    if (modePresetBtn) modePresetBtn.addEventListener('click', function () { setRenderMode('preset'); });
+
+    function buildProductCard(prod, csrfToken, isSelected, onToggle) {
+        const card = document.createElement('div');
+        card.className = isSelected
+            ? 'bg-white border-2 border-[#3D6B4E] p-3.5 flex flex-col justify-between gap-3 transition'
+            : 'bg-white border border-slate-200 p-3.5 flex flex-col justify-between gap-3 hover:border-[#3D6B4E] transition opacity-80';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-start gap-3';
+
+        const checkLabel = document.createElement('label');
+        checkLabel.className = 'pt-1 flex-shrink-0 cursor-pointer';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(isSelected);
+        checkbox.className = 'w-4 h-4 accent-[#3D6B4E] cursor-pointer';
+        checkbox.setAttribute('aria-label', 'Chọn ' + prod.name + ' đưa vào bể ghép');
+        checkbox.addEventListener('change', function () {
+            const checked = Boolean(checkbox.checked);
+            card.className = checked
+                ? 'bg-white border-2 border-[#3D6B4E] p-3.5 flex flex-col justify-between gap-3 transition'
+                : 'bg-white border border-slate-200 p-3.5 flex flex-col justify-between gap-3 hover:border-[#3D6B4E] transition opacity-80';
+            if (onToggle) onToggle(prod.id, checked);
+        });
+        checkLabel.appendChild(checkbox);
 
         const imgLink = document.createElement('a');
         imgLink.href = prod.detail_url;
-        imgLink.className = 'w-20 h-20 border border-slate-200 overflow-hidden flex-shrink-0';
+        imgLink.className = 'w-16 h-16 border border-slate-200 overflow-hidden flex-shrink-0';
         const img = document.createElement('img');
         img.src = prod.image_url;
         img.alt = prod.name;
-        img.width = 80;
-        img.height = 80;
+        img.width = 64;
+        img.height = 64;
         img.loading = 'lazy';
         img.className = 'w-full h-full object-cover';
         imgLink.appendChild(img);
 
         const meta = document.createElement('div');
-        meta.className = 'text-xs space-y-1';
+        meta.className = 'text-xs space-y-1 min-w-0 flex-1';
 
         const badge = document.createElement('span');
         badge.className = 'inline-block px-2 py-0.5 bg-[#EEF5F0] text-[#2F5C3E] border border-[#C5DEC9] text-[10px] font-bold';
         badge.textContent = prod.layer_role || prod.position_display;
 
         const titleH3 = document.createElement('h3');
-        titleH3.className = 'font-bold text-sm text-slate-900';
+        titleH3.className = 'font-bold text-sm text-slate-900 leading-snug';
         const titleA = document.createElement('a');
         titleA.href = prod.detail_url;
         titleA.className = 'hover:text-[#2F5C3E]';
@@ -350,7 +597,7 @@
         specsP.textContent = (prod.co2_display || '') + ' · ' + (prod.light_display || '');
 
         const reasonP = document.createElement('p');
-        reasonP.className = 'text-[#2F5C3E] font-semibold text-[11px]';
+        reasonP.className = 'text-[#2F5C3E] font-semibold text-[11px] leading-snug';
         reasonP.textContent = '✓ ' + (prod.reason || '');
 
         meta.appendChild(badge);
@@ -358,14 +605,15 @@
         meta.appendChild(specsP);
         meta.appendChild(reasonP);
 
-        left.appendChild(imgLink);
-        left.appendChild(meta);
+        topRow.appendChild(checkLabel);
+        topRow.appendChild(imgLink);
+        topRow.appendChild(meta);
 
-        const right = document.createElement('div');
-        right.className = 'flex sm:flex-col items-center sm:items-end justify-between gap-2 flex-shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0';
+        const bottomRow = document.createElement('div');
+        bottomRow.className = 'flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100';
 
         const priceSpan = document.createElement('span');
-        priceSpan.className = 'font-mono font-black text-base text-rose-700';
+        priceSpan.className = 'font-mono font-black text-sm text-rose-700';
         priceSpan.textContent = prod.price_display;
 
         const cartForm = document.createElement('form');
@@ -384,7 +632,7 @@
 
         const addBtn = document.createElement('button');
         addBtn.type = 'submit';
-        addBtn.className = 'bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-xs font-bold px-4 py-2 transition';
+        addBtn.className = 'bg-[#3D6B4E] hover:bg-[#2F5C3E] text-white text-xs font-bold px-3.5 py-1.5 transition cursor-pointer';
         const icon = document.createElement('i');
         icon.className = 'fa-solid fa-cart-plus mr-1';
         icon.setAttribute('aria-hidden', 'true');
@@ -395,11 +643,11 @@
         cartForm.appendChild(qtyInput);
         cartForm.appendChild(addBtn);
 
-        right.appendChild(priceSpan);
-        right.appendChild(cartForm);
+        bottomRow.appendChild(priceSpan);
+        bottomRow.appendChild(cartForm);
 
-        card.appendChild(left);
-        card.appendChild(right);
+        card.appendChild(topRow);
+        card.appendChild(bottomRow);
         return card;
     }
 
@@ -407,7 +655,6 @@
         const wrap = document.getElementById('ai-preset-picker-wrap');
         const grid = document.getElementById('ai-preset-picker-grid');
         const selectedLabel = document.getElementById('ai-preset-selected-label');
-        const btnLabel = document.getElementById('ai-render-btn-label');
         if (!wrap || !grid) return;
 
         grid.textContent = '';
@@ -415,13 +662,13 @@
         activePresetData = null;
 
         if (!Array.isArray(presets) || presets.length === 0) {
+            wrap.dataset.hasPresets = '0';
             wrap.classList.add('hidden');
             if (selectedLabel) selectedLabel.textContent = '';
-            if (btnLabel) btnLabel.textContent = 'Xem Phối Cảnh Đặt Bể Lên Bàn';
             return;
         }
 
-        wrap.classList.remove('hidden');
+        wrap.dataset.hasPresets = '1';
         const cardButtons = [];
 
         function selectPreset(pr) {
@@ -429,9 +676,6 @@
             activePresetData = pr;
             if (selectedLabel) {
                 selectedLabel.textContent = 'Đang chọn: ' + pr.name + ' (' + (pr.tank_size || '') + ')';
-            }
-            if (btnLabel) {
-                btnLabel.textContent = 'Ghép Mẫu Bể Này Lên Bàn';
             }
             cardButtons.forEach(function (entry) {
                 if (entry.id === pr.id) {
@@ -506,12 +750,14 @@
         const annotatedImg = document.getElementById('ai-annotated-img');
         annotatedImg.src = previewDataUrl;
 
+        activeTabletopBox = Array.isArray(a.tabletop_surface_box) && a.tabletop_surface_box.length === 4 ? a.tabletop_surface_box.slice() : null;
+        activePreferredZone = a.preferred_horizontal_zone || 'center';
+        activeTankAspect = parseTankAspectRatio(tank.size_cm || '');
+
         const box = Array.isArray(a.placement_box) && a.placement_box.length === 4 ? a.placement_box : [350, 250, 750, 750];
-        const overlay = document.getElementById('ai-placement-overlay');
-        overlay.style.top = (box[0] / 10) + '%';
-        overlay.style.left = (box[1] / 10) + '%';
-        overlay.style.height = Math.max(8, (box[2] - box[0]) / 10) + '%';
-        overlay.style.width = Math.max(8, (box[3] - box[1]) / 10) + '%';
+        aiDefaultBox = box.slice();
+        applyPlacementBox(aiDefaultBox);
+        if (resetBoxBtn) resetBoxBtn.classList.add('hidden');
         document.getElementById('ai-placement-label').textContent = 'Vị trí đặt bể · ' + (tank.size_cm || '30x20x25 cm');
 
         document.getElementById('ai-tank-title').textContent = (tank.size_cm || '') + ' · ' + (tank.style_name || '');
@@ -531,8 +777,14 @@
         const productsWrap = document.getElementById('ai-products-list');
         productsWrap.textContent = '';
         const csrfToken = getCsrfToken();
-        (data.recommended_products || []).forEach(function (prod) {
-            productsWrap.appendChild(buildProductCard(prod, csrfToken));
+        recommendedPlantList = Array.isArray(data.recommended_products) ? data.recommended_products.slice() : [];
+        selectedPlantIds = new Set(recommendedPlantList.map(function (p) { return p.id; }));
+        recommendedPlantList.forEach(function (prod) {
+            productsWrap.appendChild(buildProductCard(prod, csrfToken, true, function (pid, checked) {
+                if (checked) selectedPlantIds.add(pid);
+                else selectedPlantIds.delete(pid);
+                updateCustomPlantsSummary();
+            }));
         });
 
         const presetBox = document.getElementById('ai-preset-box');
@@ -552,6 +804,7 @@
             renderErrBox.classList.add('hidden');
         }
         renderPresetPicker(data.candidate_presets || (data.recommended_preset ? [data.recommended_preset] : []));
+        setRenderMode('custom_plants');
 
         updateQuotaBadges(data.quota);
         emptyState.classList.add('hidden');
@@ -629,6 +882,12 @@
         renderBtn.addEventListener('click', async function () {
             if (!activeRenderContextToken) return;
 
+            if (activeRenderMode === 'custom_plants' && recommendedPlantList.length > 0 && selectedPlantIds.size === 0) {
+                renderErrBox.textContent = 'Vui lòng tích chọn ít nhất 1 loài cây ở mục trên trước khi dựng phối cảnh bể.';
+                renderErrBox.classList.remove('hidden');
+                return;
+            }
+
             const renderLoadingText = document.getElementById('ai-render-loading-text');
             let rSec = 0;
             if (renderLoadingText) renderLoadingText.textContent = 'Đang dựng ảnh phối cảnh... (0s)';
@@ -650,11 +909,19 @@
             try {
                 const formData = new FormData();
                 formData.append('render_context_token', activeRenderContextToken);
-                if (activePresetId) {
-                    formData.append('preset_id', String(activePresetId));
+                formData.append('render_mode', activeRenderMode || 'custom_plants');
+                if (activeRenderMode === 'preset') {
+                    if (activePresetId) {
+                        formData.append('preset_id', String(activePresetId));
+                    }
+                } else {
+                    formData.append('selected_plant_ids', JSON.stringify(Array.from(selectedPlantIds)));
                 }
                 formData.append('placement_position', activePlacementPos || 'auto');
                 formData.append('tank_scale', activeTankScale || 'balanced');
+                if (Array.isArray(currentPlacementBox) && currentPlacementBox.length === 4) {
+                    formData.append('custom_placement_box', JSON.stringify(currentPlacementBox));
+                }
 
                 const resp = await fetch(renderUrl, {
                     method: 'POST',
@@ -697,7 +964,7 @@
 
                 const tplCol = document.getElementById('ai-compare-template-col');
                 if (tplCol) {
-                    const tpl = data.used_preset || activePresetData;
+                    const tpl = data.render_mode === 'custom_plants' ? null : (data.used_preset || activePresetData);
                     if (tpl && tpl.image_url) {
                         tplCol.classList.remove('hidden');
                         document.getElementById('ai-compare-template-img').src = tpl.image_url;

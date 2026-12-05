@@ -175,18 +175,31 @@
                 <!-- KHUNG ẢNH KHOANH VÙNG + ĐỀ XUẤT BỂ -->
                 <div class="bg-white border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
                     <div class="space-y-2">
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex flex-wrap items-center justify-between gap-2">
                             <span>Vị trí đặt bể AI đề xuất</span>
-                            <span id="ai-width-est-badge" class="font-mono text-[#2F5C3E]"></span>
-                        </div>
-                        <div class="relative border border-slate-200 bg-slate-900/5 overflow-hidden">
-                            <img id="ai-annotated-img" src="{% static 'images/placeholder_blank.webp' %}" alt="Góc bàn với vùng đề xuất đặt bể" class="w-full h-auto block">
-                            <div id="ai-placement-overlay"
-                                class="absolute border-2 border-[#3D6B4E] bg-[#3D6B4E]/20 pointer-events-none transition-all">
-                                <span id="ai-placement-label"
-                                    class="inline-block bg-[#2F5C3E] text-white text-[10px] font-bold px-2 py-0.5 shadow-sm whitespace-nowrap"></span>
+                            <div class="flex items-center gap-2">
+                                <span id="ai-width-est-badge" class="font-mono text-[#2F5C3E]"></span>
+                                <button type="button" id="ai-reset-box-btn"
+                                    class="hidden px-2 py-0.5 text-[10px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 normal-case tracking-normal transition cursor-pointer">
+                                    Đặt lại khung AI
+                                </button>
                             </div>
                         </div>
+                        <div id="ai-annotated-stage" class="relative border border-slate-200 bg-slate-900/5 overflow-hidden select-none">
+                            <img id="ai-annotated-img" src="{% static 'images/placeholder_blank.webp' %}" alt="Góc bàn với vùng đề xuất đặt bể" class="w-full h-auto block pointer-events-none">
+                            <div id="ai-placement-overlay"
+                                class="absolute border-2 border-[#3D6B4E] bg-[#3D6B4E]/15 cursor-move select-none touch-none">
+                                <span id="ai-placement-label"
+                                    class="absolute bottom-full mb-1 left-0 bg-[#2F5C3E] text-white text-[10px] font-bold px-2 py-0.5 shadow-sm whitespace-nowrap pointer-events-none"></span>
+                                <div class="absolute inset-x-0 bottom-0 h-1.5 bg-[#2F5C3E]/90 pointer-events-none"></div>
+                                <div id="ai-placement-resize"
+                                    title="Kéo để đổi kích thước khung"
+                                    class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-[#2F5C3E] border-2 border-white cursor-nwse-resize shadow"></div>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-500">
+                            Kéo khung để chỉnh vị trí hoặc kéo góc dưới phải để đổi kích thước trước khi ghép mẫu bể.
+                        </p>
                     </div>
 
                     <div class="space-y-3 text-xs">
@@ -214,23 +227,52 @@
                     </div>
                 </div>
 
+                <!-- DANH SÁCH CÂY THẬT TRONG KHO ĐƯỢC AI GỢI Ý (ĐƯA LÊN NGAY DƯỚI KHUNG PHÂN TÍCH) -->
+                <div class="bg-white border border-slate-200 p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-seedling text-[#3D6B4E]" aria-hidden="true"></i> Cây Thủy Sinh Đang Bán Phù Hợp Với Bàn Này
+                        </h2>
+                        <span id="ai-selected-plants-count" class="text-[11px] font-bold text-[#2F5C3E] bg-[#EEF5F0] border border-[#C5DEC9] px-2.5 py-0.5">
+                            Đã chọn 0 cây để phối vào bể
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-600">
+                        Tích chọn các loài cây bạn muốn đưa vào bể khi dựng ảnh phối cảnh AI, hoặc bấm <strong>Thêm Giỏ</strong> để đặt mua ngay.
+                    </p>
+                    <div id="ai-products-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                </div>
+
+                <!-- BỐ CỤC MẪU GỢI Ý (NẾU CÓ) -->
+                <div id="ai-preset-box" class="hidden bg-[#EEF5F0] border border-[#C5DEC9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div class="space-y-0.5">
+                        <div class="text-[10px] font-bold uppercase text-[#2F5C3E]">Combo Bố Cục Tham Khảo</div>
+                        <div id="ai-preset-title" class="font-extrabold text-sm text-slate-900"></div>
+                        <div id="ai-preset-meta" class="text-[11px] text-slate-600"></div>
+                    </div>
+                    <a id="ai-preset-link" href="{% url 'layout_presets' %}"
+                        class="bg-white border border-[#3D6B4E] text-[#2F5C3E] hover:bg-[#3D6B4E] hover:text-white font-bold px-4 py-2 transition text-center flex-shrink-0">
+                        Xem Combo Bố Cục
+                    </a>
+                </div>
+
                 <!-- PHẦN VẼ PHỐI CẢNH ĐẶT BỂ LÊN BÀN -->
                 {% if ai_render_enabled %}
                 <div class="bg-white border border-slate-200 p-5 space-y-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-0.5">
                             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                                Ghép Ảnh Mẫu Bể Thật Từ CSDL Lên Bàn
+                                Dựng Ảnh Phối Cảnh Bể Lên Bàn (AI 3D)
                             </h2>
                             <p class="text-[11px] text-slate-600">
-                                Chọn mẫu bể thủy sinh bản quyền mở trong CSDL ({{ preset_count }} mẫu) để ghép trực tiếp vào góc bàn &amp; ánh sáng thực tế.
+                                Chọn dựng bể theo chính các cây AI vừa đề xuất ở trên hoặc ghép thử từ {{ preset_count }} mẫu Combo có sẵn.
                             </p>
                         </div>
 
                         {% if user.is_authenticated %}
                         <button type="button" id="ai-render-btn"
                             class="bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-bold px-4 py-2.5 transition flex-shrink-0">
-                            <span id="ai-render-btn-label">Ghép Mẫu Bể Này Lên Bàn</span>
+                            <span id="ai-render-btn-label">Dựng Bể Theo Các Cây Đã Chọn</span>
                         </button>
                         {% else %}
                         <a href="{% url 'login' %}?next={% url 'plant_assistant' %}"
@@ -240,15 +282,33 @@
                         {% endif %}
                     </div>
 
-                    <!-- CHỌN MẪU BỂ THẬT TỪ CSDL ĐỂ GHÉP LÊN BÀN -->
-                    <div id="ai-preset-picker-wrap" class="hidden space-y-3 pt-2 border-t border-slate-100">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                            <span class="font-bold text-slate-800 uppercase tracking-wide">
-                                Thư Viện Mẫu Bể Thật Từ CSDL (Chọn 1 mẫu để ghép lên bàn)
-                            </span>
-                            <span id="ai-preset-selected-label" class="text-[#2F5C3E] font-semibold"></span>
+                    <!-- CHỌN CHẾ ĐỘ GHÉP & TÙY CHỈNH VỊ TRÍ / TỶ LỆ -->
+                    <div id="ai-render-controls-wrap" class="space-y-3 pt-2 border-t border-slate-100">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span class="font-bold text-slate-700 mr-1">Chế độ ghép:</span>
+                            <button type="button" id="btn-render-mode-plants" data-render-mode="custom_plants"
+                                class="px-3 py-1.5 border border-[#3D6B4E] bg-[#3D6B4E] text-white font-bold transition cursor-pointer">
+                                Dựng bể từ các cây đã chọn
+                            </button>
+                            <button type="button" id="btn-render-mode-preset" data-render-mode="preset"
+                                class="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 hover:border-[#3D6B4E] font-semibold transition cursor-pointer">
+                                Ghép theo {{ preset_count }} mẫu Combo có sẵn
+                            </button>
                         </div>
-                        <div id="ai-preset-picker-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+
+                        <div id="ai-custom-plants-summary" class="bg-[#F5F8F5] border border-[#DCECE0] p-3 text-[11px] text-[#2F5C3E]">
+                            AI sẽ tự thiết kế bố cục bể kính siêu trong chứa các loài cây bạn đang tích chọn ở mục trên và đặt lên khung bàn vừa quét.
+                        </div>
+
+                        <div id="ai-preset-picker-wrap" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <span class="font-bold text-slate-800 uppercase tracking-wide">
+                                    Thư Viện Mẫu Bể Thật Từ CSDL (Chọn 1 mẫu để ghép lên bàn)
+                                </span>
+                                <span id="ai-preset-selected-label" class="text-[#2F5C3E] font-semibold"></span>
+                            </div>
+                            <div id="ai-preset-picker-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+                        </div>
 
                         <!-- TÙY CHỈNH VỊ TRÍ & TỶ LỆ ĐẶT BỂ -->
                         <div class="bg-slate-50 border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px]">
@@ -352,27 +412,6 @@
                     </div>
                 </div>
                 {% endif %}
-
-                <!-- DANH SÁCH CÂY THẬT TRONG KHO ĐƯỢC AI GỢI Ý -->
-                <div class="space-y-3">
-                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                        <i class="fa-solid fa-seedling text-[#3D6B4E]" aria-hidden="true"></i> Cây Thủy Sinh Đang Bán Phù Hợp Với Bàn Này
-                    </h2>
-                    <div id="ai-products-list" class="space-y-3"></div>
-                </div>
-
-                <!-- BỐ CỤC MẪU GỢI Ý (NẾU CÓ) -->
-                <div id="ai-preset-box" class="hidden bg-[#EEF5F0] border border-[#C5DEC9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div class="space-y-0.5">
-                        <div class="text-[10px] font-bold uppercase text-[#2F5C3E]">Combo Bố Cục Tham Khảo</div>
-                        <div id="ai-preset-title" class="font-extrabold text-sm text-slate-900"></div>
-                        <div id="ai-preset-meta" class="text-[11px] text-slate-600"></div>
-                    </div>
-                    <a id="ai-preset-link" href="{% url 'layout_presets' %}"
-                        class="bg-white border border-[#3D6B4E] text-[#2F5C3E] hover:bg-[#3D6B4E] hover:text-white font-bold px-4 py-2 transition text-center flex-shrink-0">
-                        Xem Combo Bố Cục
-                    </a>
-                </div>
             </div>
         </div>
     </div>

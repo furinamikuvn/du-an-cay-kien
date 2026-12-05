@@ -744,11 +744,15 @@ class AquaPlantShopTest(TestCase):
             Image.new("RGB", (160, 120), color=(110, 155, 125)).save(buf, format="JPEG")
             return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
 
-        # 1. Trang trợ lý có cả 2 tab AI và Bộ lọc cổ điển
+        # 1. Trang trợ lý có cả 2 tab AI và Bộ lọc cổ điển, mục cây đề xuất nằm TRÊN nút dựng phối cảnh
         page_resp = self.client.get("/tro-ly-chon-cay/")
         self.assertEqual(page_resp.status_code, 200)
         self.assertContains(page_resp, "Quét Góc Bàn Bằng AI")
         self.assertContains(page_resp, "Lọc Theo Thông Số Hồ")
+        page_html = page_resp.content.decode("utf-8")
+        self.assertIn('id="btn-render-mode-plants"', page_html)
+        self.assertIn('id="btn-render-mode-preset"', page_html)
+        self.assertLess(page_html.index('id="ai-products-list"'), page_html.index("Dựng Ảnh Phối Cảnh Bể Lên Bàn"))
 
         # 2. GET vào 2 endpoint POST phải trả 405
         self.assertEqual(self.client.get("/tro-ly-chon-cay/ai-scan/").status_code, 405)
@@ -824,7 +828,7 @@ class AquaPlantShopTest(TestCase):
 
             call_kwargs = mock_client.interactions.create.call_args.kwargs
             self.assertEqual(call_kwargs["generation_config"], {"thinking_level": "low", "max_output_tokens": 1400})
-            self.assertEqual(call_kwargs["input"][1]["resolution"], "medium")
+            self.assertEqual(call_kwargs["input"][1]["resolution"], "high")
             self.assertGreater(call_kwargs["timeout"], 0)
 
             token = scan_data["render_context_token"]
@@ -888,10 +892,43 @@ class AquaPlantShopTest(TestCase):
                 output_image=SimpleNamespace(data=fake_rendered_b64, mime_type="image/jpeg")
             )
 
-            render_ok = self.client.post("/tro-ly-chon-cay/ai-render-preview/", {"render_context_token": user_token})
+            render_ok = self.client.post(
+                "/tro-ly-chon-cay/ai-render-preview/",
+                {
+                    "render_context_token": user_token,
+                    "custom_placement_box": "[180, 300, 620, 720]",
+                },
+            )
             self.assertEqual(render_ok.status_code, 200)
             self.assertTrue(render_ok.json()["image_data_url"].startswith("data:image/jpeg;base64,"))
             self.assertEqual(AIUsageLog.objects.filter(action_type="render", status="success").count(), 1)
+
+            # Kiểm tra hậu kiểm khung quét theo hình học mặt bàn & prompt ghép không sinh lót đen
+            from shop.ai_assistant import _build_tank_edit_prompt, sanitize_placement_box
+
+            clamped = sanitize_placement_box(
+                [500, 620, 560, 740],
+                tabletop_box=[510, 150, 575, 820],
+                zone="center",
+                tank_size_cm="45 x 28 x 30 cm",
+            )
+            self.assertGreaterEqual(clamped[2], 510)
+            self.assertLessEqual(clamped[2], 575)
+            self.assertLess(clamped[0], 510)
+            self.assertGreaterEqual(clamped[3] - clamped[1], 200)
+
+            prompt_text = _build_tank_edit_prompt(
+                tank_info={"size_cm": "45x28x30 cm", "style_name": "Nature Lũa"},
+                plant_names=["Ráy Nana"],
+                placement_box=clamped,
+                has_tank_template=True,
+                lighting_assessment="Phòng gỗ đèn vàng ấm áp, ánh sáng cửa sổ bên trái.",
+            )
+            self.assertNotIn("matte black", prompt_text.lower())
+            self.assertNotIn("leveling mat", prompt_text.lower())
+            self.assertNotIn("bright daylight room", prompt_text.lower())
+            self.assertIn("NO black mat", prompt_text)
+            self.assertIn("Phòng gỗ đèn vàng ấm áp", prompt_text)
 
             # Lần thứ 2 trong ngày phải bị chặn (429) bảo vệ credit $10/tháng
             render_capped = self.client.post(
@@ -1032,6 +1069,49 @@ class AquaPlantShopTest(TestCase):
                         action_type="render", model_used="agnes-image-2.5-flash", status="success"
                     ).exists()
                 )
+
+                # 2b. Chế độ dựng bể theo danh sách cây tự chọn (không dùng ảnh preset combo)
+                cache.clear()
+                cache.set(
+                    f"ai_desk_ctx:{ctx_token}",
+                    {
+                        "user_id": agnes_user.id,
+                        "session_key": self.client.session.session_key,
+                        "image_bytes": desk_bytes,
+                        "recommended_tank": mock_scan_payload["recommended_tank"],
+                        "placement_box": [300, 500, 750, 900],
+                        "lighting_assessment": "Ánh sáng phòng vừa phải.",
+                        "plant_names": [self.product.name],
+                        "plant_specs": [
+                            {
+                                "id": self.product.id,
+                                "name": self.product.name,
+                                "scientific_name": self.product.scientific_name,
+                                "layer_role": "Trung cảnh",
+                            }
+                        ],
+                        "render_scene_prompt": "",
+                        "default_preset_id": preset.id,
+                    },
+                    timeout=900,
+                )
+                custom_resp = self.client.post(
+                    "/tro-ly-chon-cay/ai-render-preview/",
+                    {
+                        "render_context_token": ctx_token,
+                        "render_mode": "custom_plants",
+                        "selected_plant_ids": f"[{self.product.id}]",
+                    },
+                )
+                self.assertEqual(custom_resp.status_code, 200)
+                custom_json = custom_resp.json()
+                self.assertEqual(custom_json["render_mode"], "custom_plants")
+                self.assertFalse(custom_json["multi_image_composite"])
+                self.assertIsNone(custom_json["used_preset"])
+                custom_payload = mock_post.call_args.kwargs["json"]
+                self.assertEqual(len(custom_payload["extra_body"]["image"]), 1)
+                self.assertIn(self.product.name, custom_payload["prompt"])
+                self.assertIn("Trung cảnh", custom_payload["prompt"])
 
         # 3. Fallback sang agnes-image-2.1-flash (kèm hỗ trợ trả về URL HTTPS)
         with (
