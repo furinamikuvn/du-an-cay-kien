@@ -13,7 +13,6 @@ from .models import (
     Article,
     Category,
     Coupon,
-    FAQ,
     InventoryLot,
     LayoutPreset,
     LayoutPresetItem,
@@ -359,7 +358,7 @@ class OrderAdmin(admin.ModelAdmin):
 
 
 # ------------------------------------------------------------------------------
-# 6. QUẢN TRỊ ĐÁNH GIÁ & TRI THỨC (REVIEW, ARTICLE, FAQ)
+# 6. QUẢN TRỊ ĐÁNH GIÁ & TRI THỨC (REVIEW, ARTICLE)
 # ------------------------------------------------------------------------------
 @admin.register(ProductReview)
 class ProductReviewAdmin(admin.ModelAdmin):
@@ -370,15 +369,9 @@ class ProductReviewAdmin(admin.ModelAdmin):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "published_at")
+    list_display = ("title", "category", "source_name", "published_at")
     prepopulated_fields = {"slug": ("title",)}
-    search_fields = ("title", "content")
-
-
-@admin.register(FAQ)
-class FAQAdmin(admin.ModelAdmin):
-    list_display = ("order_num", "question")
-    ordering = ("order_num",)
+    search_fields = ("title", "content", "source_name")
 
 
 @admin.register(AIUsageLog)

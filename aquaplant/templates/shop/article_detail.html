@@ -19,9 +19,24 @@
 
         <img src="{% static article.thumbnail %}" alt="{{ article.title }}" width="800" height="450" class="w-full max-h-80 object-cover border border-slate-200">
 
-        <div class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+        <div class="text-xs sm:text-sm text-slate-700 leading-7 space-y-1 whitespace-pre-line">
             {{ article.content }}
         </div>
+
+        {% if article.source_name or article.source_url %}
+        <div class="mt-6 pt-4 border-t border-slate-200 bg-[#F8FAFC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="text-slate-700">
+                <span class="font-bold text-slate-900">Nguồn tham khảo:</span>
+                <span>{{ article.source_name|default:"Tài liệu chuyên ngành thủy sinh" }}</span>
+            </div>
+            {% if article.source_url %}
+            <a href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 font-bold text-[#2F5C3E] hover:underline">
+                <span>Xem nguồn gốc</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
     </article>
 
     <aside class="lg:col-span-4 space-y-4">

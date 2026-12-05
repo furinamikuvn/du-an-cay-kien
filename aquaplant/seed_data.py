@@ -19,7 +19,6 @@ from shop.models import (  # noqa: E402
     Article,
     Category,
     Coupon,
-    FAQ,
     InventoryLot,
     LayoutPreset,
     LayoutPresetItem,
@@ -1409,90 +1408,309 @@ def run_seed():
         preset_obj.sync_total_price(save=True)
     print(f"✓ Đã đồng bộ {len(preset_catalog)} Bố cục hồ mẫu kèm ảnh bản quyền mở")
 
-    # 6. Cẩm nang thủy sinh & Hỏi đáp FAQ
-    Article.objects.update_or_create(
-        slug="huong-dan-setup-be-iwagumi-cho-nguoi-moi",
-        defaults={
+    # 6. Cẩm nang thủy sinh chuyên sâu (8 bài viết dài kèm nguồn tham khảo)
+    articles_catalog = [
+        {
+            "slug": "huong-dan-setup-be-iwagumi-cho-nguoi-moi",
             "title": "Cẩm Nang Setup Bố Cục Thảo Nguyên Đá Iwagumi Chuẩn Tỉ Lệ Vàng",
             "category": "Kỹ thuật bố cục",
-            "summary": (
-                "Chi tiết các bước xếp đá Oyaishi, Fukuishi và kỹ thuật cắm cây tiền cảnh Trân Châu Ngọc Trai "
-                "giúp thảm bò xanh mượt chỉ sau 20 ngày."
-            ),
             "thumbnail": "images/iwagumi_60cm.webp",
+            "source_name": "Aquasabi Aquascaping Wiki",
+            "source_url": "https://www.aquasabi.com/aquascaping-wiki",
+            "summary": (
+                "Chi tiết cách chọn và sắp xếp nhóm đá Oyaishi, Fukuishi, Soeishi theo tỉ lệ 1:1.618, xử lý biến động "
+                "độ cứng nước từ đá Seiryu và kỹ thuật cắm cây tiền cảnh giúp thảm bò xanh mượt."
+            ),
             "content": (
-                "Bố cục Iwagumi là một trong những phong cách thủy sinh kinh điển lấy đá làm xương sống và "
-                "thảm thực vật xanh làm linh hồn.\n\n"
-                "1. Lựa chọn đá chính (Oyaishi): Viên đá lớn nhất nghiêng theo hướng dòng chảy tạo điểm nhấn.\n"
-                "2. Đá phụ (Fukuishi & Soeishi): Cân bằng năng lượng và hỗ trợ viên đá chính.\n"
-                "3. Cắm cây tiền cảnh: Chia Trân Châu Ngọc Trai thành cụm nhỏ cắm nghiêng 45 độ.\n"
-                "4. Ánh sáng & CO2: Tuần đầu chạy đèn 5-6 tiếng/ngày và châm CO2 ổn định."
+                "Iwagumi là phong cách bố cục tối giản do cố nghệ nhân Takashi Amano khởi xướng, lấy cảm hứng từ vườn "
+                "đá truyền thống Nhật Bản. Đặc trưng của bể Iwagumi là sử dụng hoàn toàn đá làm bố cục cứng (loại bỏ "
+                "lũa) kết hợp cùng một hoặc hai loài cây tiền cảnh tạo thành thảm cỏ trải rộng.\n\n"
+                "1. Nguyên tắc chọn số lượng và vai trò từng viên đá:\n"
+                "Một bố cục Iwagumi chuẩn thường dùng số lẻ các viên đá (3, 5 hoặc 7 viên) để tạo cảm giác tự nhiên, "
+                "tránh đối xứng cứng nhắc. Bốn vai trò cơ bản gồm:\n"
+                "- Oyaishi (Đá chính): Viên đá lớn nhất, dáng đẹp và sắc nét nhất, đặt tại điểm vàng 1/3 chiều ngang bể "
+                "và hơi nghiêng theo hướng dòng chảy để tạo cảm giác chuyển động.\n"
+                "- Fukuishi (Đá phụ): Kích thước bằng khoảng 2/3 viên Oyaishi, đặt chếch phía đối diện nhằm cân bằng "
+                "thị giác và định hướng bố cục.\n"
+                "- Soeishi (Đá phụ trợ): Nhóm đá cỡ trung đặt sát chân Oyaishi để làm bệ đỡ, tạo chiều sâu cho cụm đá chính.\n"
+                "- Suteishi (Đá đệm): Các viên đá nhỏ nằm rải rác phía trước hoặc xen kẽ giữa thảm cây để nối liền phần "
+                "cứng và phần thảm xanh.\n\n"
+                "2. Lưu ý hóa tính nước khi dùng đá kẹp vôi:\n"
+                "Đá Seiryu hoặc đá da voi rất được ưa chuộng vì đường vân sắc sảo, nhưng chúng có chứa khoáng canxi "
+                "làm tăng nhẹ GH, KH và pH theo thời gian, đặc biệt khi bạn sủi CO2 tạo axit carbonic nhẹ trong nước. "
+                "Trong tháng đầu, hãy duy trì thay nước 40% đều đặn hai lần mỗi tuần và ưu tiên phân nền có khả năng "
+                "đệm pH ổn định. Nếu không muốn biến động thông số nước, bạn có thể thay bằng đá nham thạch hoặc đá trung tính.\n\n"
+                "3. Kỹ thuật trải nền và cắm thảm tiền cảnh:\n"
+                "Độ dốc nền là yếu tố sống còn giúp bể Iwagumi có chiều sâu. Nên đổ lớp phân nền phía trước dày khoảng "
+                "3-4cm và nâng cao dần về phía sau lên 8-12cm, dùng thanh nhựa chèn giữa lớp nền để giữ dốc không bị "
+                "trượt khi vào nước. Với Trân Châu Ngọc Trai hoặc Ngưu Mao Chiên lùn, hãy chia cốc cây thành nhiều cụm "
+                "nhỏ (mỗi cụm 5-8 thân), dùng nhíp gắp nghiêng 45 độ cắm sâu khoảng 1.5cm để cây bám chặt và hạn chế nổi.\n\n"
+                "4. Vận hành đèn, CO2 và cắt tỉa định kỳ:\n"
+                "Hai tuần đầu chỉ nên mở đèn 5-6 giờ/ngày với cường độ trung bình để rễ non kịp bám nền trước khi "
+                "đẩy sáng lên 7-8 giờ. Duy trì CO2 ổn định ở mức 20-30 ppm (đo bằng drop checker chuyển màu xanh lá "
+                "chuối) và cắt tỉa lớp thảm khi dày trên 2cm để phần gốc không bị thiếu sáng dẫn đến úa vàng hoặc bong mảng."
             ),
         },
-    )
-    Article.objects.update_or_create(
-        slug="cach-phong-ngua-reu-hai-khi-moi-lam-be",
-        defaults={
+        {
+            "slug": "cach-phong-ngua-reu-hai-khi-moi-lam-be",
             "title": "Bí Quyết Kiểm Soát Nước & Phòng Ngừa Rêu Hại Tuần Đầu Tiên",
             "category": "Kinh nghiệm dưỡng hồ",
-            "summary": (
-                "Hướng dẫn thay nước ngắt quãng, châm vi sinh và kiểm soát rêu tóc, tảo nâu, rêu chùm đen cho "
-                "bể mới setup."
-            ),
             "thumbnail": "images/anubias_nana.webp",
+            "source_name": "The 2Hr Aquarist",
+            "source_url": "https://www.2hraquarist.com/",
+            "summary": (
+                "Phân tích nguyên nhân gốc rễ gây bùng phát tảo nâu, rêu tóc và rêu chùm đen ở bể mới khởi tạo, "
+                "cùng lịch thay nước và cân bằng 3 trụ cột ánh sáng, CO2 và dòng chảy."
+            ),
             "content": (
-                "Trong 14 ngày đầu tiên sau khi cắm cây, dinh dưỡng dư thừa từ phân nền mới dễ làm bùng "
-                "phát rêu hại.\n\n"
-                "Quy tắc thay nước chuẩn:\n"
-                "- Tuần 1: Thay 40-50% nước cách ngày.\n"
-                "- Tuần 2: Thay 30-40% nước 3 ngày/lần.\n"
-                "- Tuần 3 trở đi: Thay 30% nước mỗi tuần và thả thêm tép RC hoặc ốc Nerita dọn rêu."
+                "Phần lớn người mới chơi thủy sinh thường coi rêu hại là kẻ thù cần tiêu diệt bằng hóa chất diệt rêu. "
+                "Tuy nhiên, theo triết lý kiểm soát sinh học hiện đại, rêu hại thực chất là dấu hiệu cảnh báo sự mất "
+                "cân bằng trong bể, đặc biệt là trong 2 đến 4 tuần đầu khi phân nền mới giải phóng lượng lớn amoniac "
+                "và dinh dưỡng vào cột nước.\n\n"
+                "1. Hiểu đúng nguyên nhân bùng phát rêu hại:\n"
+                "Cây thủy sinh vừa cắm xuống bể cần thời gian phục hồi bộ rễ và thích nghi với môi trường nước mới. "
+                "Trong giai đoạn này, khả năng hấp thụ dinh dưỡng của cây còn yếu. Nếu bạn bật đèn quá mạnh hoặc thời "
+                "gian chiếu sáng quá dài, ánh sáng đóng vai trò như chất xúc tác đẩy nhu cầu trao đổi chất vượt quá "
+                "lượng CO2 hiện có, khiến cây bị stress, rò rỉ dưỡng chất hữu cơ và tạo cơ hội cho bào tử rêu bùng phát.\n\n"
+                "2. Lịch thay nước vàng trong 21 ngày đầu:\n"
+                "- Tuần 1 (Ngày 1 - 7): Thay 40-50% thể tích nước cách ngày (3 lần/tuần) để rút bớt amoniac dư từ phân "
+                "nền mới, đồng thời hút bỏ các lá úa rữa ngay khi phát hiện.\n"
+                "- Tuần 2 (Ngày 8 - 14): Giảm tần suất xuống còn 2 lần/tuần (mỗi lần 30-40%), bổ sung vi sinh xử lý nước "
+                "sau mỗi lần thay.\n"
+                "- Tuần 3 trở đi: Duy trì thay nước 30% mỗi tuần một lần. Khi hệ vi sinh nitrat hóa đã ổn định, bạn có "
+                "thể thả thêm tép Red Cherry, tép Yamato hoặc ốc Nerita để dọn sạch phần tảo nâu và rêu tơ mỏng.\n\n"
+                "3. Kiểm soát bộ ba Ánh sáng - CO2 - Dòng chảy:\n"
+                "Hãy đặt công suất lọc tuần hoàn khoảng 6 đến 10 lần thể tích bể mỗi giờ để đảm bảo dòng nước mang CO2 "
+                "và dưỡng chất đi đều tới mọi góc khuất, tránh vùng nước tù dễ sinh rêu chùm đen (BBA). Trong tuần đầu, "
+                "chỉ bật đèn 5-6 giờ/ngày và tuyệt đối không bật đèn xuyên đêm. Nếu thấy rêu tóc xanh xuất hiện, đừng vội "
+                "đổ thuốc diệt rêu gây sốc cây; hãy nhổ cơ học, kiểm tra lại độ ổn định của van CO2 và cắt bỏ lá già yếu "
+                "để tập trung sức cho ngọn non phát triển."
             ),
         },
-    )
+        {
+            "slug": "huong-dan-xu-ly-cay-cay-mo-va-gan-ray-bucep",
+            "title": "Hướng Dẫn Rửa Gel Cây Cấy Mô & Kỹ Thuật Gắn Ráy, Bucephalandra Chuẩn Trại",
+            "category": "Kỹ thuật trồng cây",
+            "thumbnail": "images/plants/ray-nana-petite.webp",
+            "source_name": "Tropica Aquarium Plants",
+            "source_url": "https://tropica.com/en/guide/",
+            "summary": (
+                "Quy trình 3 bước rửa sạch thạch dinh dưỡng trên cây cấy mô vô trùng và nguyên tắc vàng để không làm "
+                "thối thân rễ khi gắn các dòng cây biểu sinh như Ráy Nana, Bucephalandra, Dương Xỉ."
+            ),
+            "content": (
+                "Cây thủy sinh cấy mô (In-vitro) và nhóm cây biểu sinh (Epiphyte) như Ráy Nana, Bucephalandra hay Dương "
+                "Xỉ là lựa chọn hàng đầu giúp người chơi tránh hoàn toàn nguy cơ lây lan ốc hại, sán hay rêu tơ từ bên "
+                "ngoài vào bể. Tuy vậy, nếu thao tác cắm hoặc gắn sai kỹ thuật, cây rất dễ bị thối nhũn thân hoặc úng gốc.\n\n"
+                "1. Quy trình 3 bước xử lý cốc cây cấy mô:\n"
+                "- Bước 1 - Tách và xả sạch gel thạch: Lấy toàn bộ cụm cây ra khỏi cốc nhựa, dùng nước mát nhẹ nhàng "
+                "rửa trôi hết phần thạch dinh dưỡng (agar) bám quanh rễ. Không để sót thạch vì khi xuống nước, lớp gel "
+                "giàu đường này sẽ phân hủy nhanh, gây đục nước và sinh nấm mốc trắng quanh gốc cây.\n"
+                "- Bước 2 - Chia cụm hợp lý: Dùng kéo sắc hoặc tay tách nhẹ khối cây thành 6-10 cụm nhỏ vừa tay. Chia "
+                "cụm nhỏ giúp ánh sáng lọt xuống tận gốc và cây nhanh lan đều mặt nền hơn so với việc cắm cả mảng lớn.\n"
+                "- Bước 3 - Giữ ẩm khi thao tác: Trong lúc chờ cắm xong toàn bộ bể, hãy đặt các cụm cây vào khay nông "
+                "có ít nước sạch hoặc xịt ẩm liên tục để đầu lá non không bị khô héo.\n\n"
+                "2. Nguyên tắc vàng khi trồng nhóm cây biểu sinh (Ráy, Bucep, Dương Xỉ):\n"
+                "Khác với cây cắt cắm có rễ chùm ăn sâu vào đất, các dòng Ráy và Bucephalandra sở hữu phần thân bò "
+                "ngang (rhizome). Quy tắc quan trọng nhất là TUYỆT ĐỐI KHÔNG vùi thân bò xuống dưới lớp phân nền hoặc sỏi. "
+                "Việc chôn lấp sẽ làm nghẹt hô hấp ở thân chính, dẫn đến thối rữa toàn bộ bụi cây chỉ sau vài ngày.\n\n"
+                "3. Ba cách cố định cây lên lũa và đá:\n"
+                "- Buộc chỉ cotton hoặc cước mảnh: Quấn nhẹ vài vòng cố định phần thân bò áp sát vào khe lũa hoặc hốc đá "
+                "nham thạch. Chỉ cotton sẽ tự phân hủy sau khi rễ cây bám chắc vào giá thể.\n"
+                "- Dùng keo dán thủy sinh (gốc Cyanoacrylate dạng gel): Chấm một giọt keo thật nhỏ lên điểm tiếp xúc "
+                "của rễ hoặc mặt dưới thân bò rồi ép giữ 10 giây. Tránh để keo tràn lên chồi non hoặc làm phủ kín quá "
+                "nhiều bề mặt thân.\n"
+                "- Nhét khe tự nhiên: Với các kẽ đá hẹp, bạn có thể khéo léo cài phần rễ vào khe mà không cần keo hay chỉ, "
+                "sau 2-3 tuần rễ mới sẽ tự bện chặt vào bề mặt đá."
+            ),
+        },
+        {
+            "slug": "can-bang-anh-sang-co2-va-dinh-duong-thuy-sinh",
+            "title": "Nguyên Lý Cân Bằng Ánh Sáng, CO2 Và Dinh Dưỡng Trong Bể Thủy Sinh",
+            "category": "Kỹ thuật thủy sinh",
+            "thumbnail": "images/rotala_hra.webp",
+            "source_name": "The 2Hr Aquarist",
+            "source_url": "https://www.2hraquarist.com/",
+            "summary": (
+                "Giải mã mối quan hệ giữa cường độ đèn LED (PAR), nồng độ CO2 hòa tan (20-30 ppm) và bộ phân nước "
+                "đa lượng - vi lượng giúp cây phát triển căng khỏe mà không kích thích rêu hại."
+            ),
+            "content": (
+                "Nhiều người chơi thủy sinh gặp tình trạng càng nâng cấp đèn đắt tiền hoặc tăng liều phân nước thì bể "
+                "càng nhanh phủ rêu xanh. Nguyên nhân nằm ở việc bạn chỉ tăng một yếu tố trong khi để thiếu hụt các yếu "
+                "tố còn lại. Trong sinh học thủy sinh, tốc độ phát triển của cây luôn bị giới hạn bởi yếu tố thiếu nhất "
+                "(Định luật tối thiểu Liebig).\n\n"
+                "1. Carbon (CO2) là nút thắt lớn nhất của cây thủy sinh:\n"
+                "Khoảng 40-50% khối lượng khô của thực vật thủy sinh được cấu tạo từ carbon. Trong nước máy tự nhiên, "
+                "hàm lượng CO2 hòa tan chỉ đạt khoảng 1-3 ppm. Khi bạn bật đèn LED cường độ cao, quá trình quang hợp "
+                "được thúc đẩy mạnh mẽ; nếu bể không có hệ thống sủi CO2 ổn định ở mức 20-30 ppm, cây sẽ rơi vào trạng "
+                "thái đói carbon, xoắn ngọn, dừng phát triển và rêu hại lập tức chiếm ưu thế.\n\n"
+                "2. Lựa chọn cường độ ánh sáng (PAR) phù hợp mục tiêu:\n"
+                "- Nhóm bể Low-tech (không CO2): Chỉ cần mức PAR tại đáy khoảng 20-40 µmol/m²/s, phù hợp với Ráy Nana, "
+                "Tiêu Thảo, Dương Xỉ và các loại Rêu.\n"
+                "- Nhóm bể High-tech (có CO2 ổn định): Cần mức PAR 45-90 µmol/m²/s để nuôi các thảm Trân Châu Cuba, Ngưu "
+                "Mao Chiên và nhóm cây cắt cắm lên màu đỏ rực như Diệp Tài Hồng hay Vảy Ốc Đỏ.\n"
+                "Nên ưu tiên đèn LED có dimmer điều chỉnh công suất để hạ sáng xuống 60-70% trong giai đoạn đầu mới trồng.\n\n"
+                "3. Phối hợp phân nền và phân nước đa lượng - vi lượng:\n"
+                "Cây thủy sinh hấp thụ dinh dưỡng qua cả bộ rễ lẫn lá. Phân nền cung cấp nguồn dinh dưỡng gốc lâu dài "
+                "cho các loài rễ khỏe như Tiêu Thảo, Súng Thủy Sinh; trong khi cây cắt cắm, rêu và cây biểu sinh phụ "
+                "thuộc nhiều vào phân nước chứa Đa lượng (Nitơ N, Phốt pho P, Kali K) và Vi lượng (Sắt Fe, Mangan, Magie). "
+                "Thay vì châm dồn một lần mỗi tuần gây sốc nồng độ, hãy chia nhỏ liều phân nước thành 2-3 lần/tuần và "
+                "thay nước 30-50% vào cuối tuần để thiết lập lại mức dinh dưỡng sạch sẽ cho chu kỳ mới."
+            ),
+        },
+        {
+            "slug": "setup-be-thuy-sinh-khong-co2-low-tech-cho-nguoi-moi",
+            "title": "Cẩm Nang Setup Bể Thủy Sinh Không CO2 (Low-Tech) Bền Đẹp Cho Bàn Làm Việc",
+            "category": "Kinh nghiệm dưỡng hồ",
+            "thumbnail": "images/cryptocoryne_brown.webp",
+            "source_name": "The 2Hr Aquarist",
+            "source_url": "https://www.2hraquarist.com/",
+            "summary": (
+                "Cách lựa chọn phân nền giàu hữu cơ, lọc thác êm ái, đèn quang phổ vừa phải và danh sách loài cây "
+                "sống khỏe không cần bình CO2 cho bể để bàn 30-45cm."
+            ),
+            "content": (
+                "Không phải ai cũng có không gian hoặc ngân sách để lắp đặt bình khí CO2 nén, van điện từ và bộ đếm "
+                "giọt phức tạp ngay từ bể đầu tiên. Một bể thủy sinh Low-tech (không sủi CO2) đặt trên bàn làm việc "
+                "hoàn toàn có thể xanh mướt, ít công cắt tỉa và duy trì vẻ đẹp hàng năm nếu được thiết kế đúng ngay từ đầu.\n\n"
+                "1. Tại sao phân nền tốt cực kỳ quan trọng với bể không CO2?\n"
+                "Khi không bơm khí CO2 trực tiếp, cây phụ thuộc vào lượng CO2 khuếch tán từ không khí, hô hấp của cá "
+                "tép và đặc biệt là quá trình phân giải hữu cơ của vi sinh vật trong lớp phân nền. Sử dụng phân nền "
+                "chuyên dụng (aquasoil) thay vì sỏi trơ giúp tạo ra nguồn carbon hữu cơ tự nhiên tại vùng rễ và giữ pH "
+                "nước ổn định quanh ngưỡng 6.2-6.8, giúp cây dễ hấp thu khoáng chất hơn.\n\n"
+                "2. Danh sách nhóm cây chân ái cho bể Low-tech:\n"
+                "- Tiền cảnh & thảm thấp: Cỏ Nhật, Tiêu Thảo Parva hoặc Trân Châu Lớn (tốc độ bò chậm hơn nhưng bền).\n"
+                "- Trung cảnh & bám giá thể: Ráy Nana Petite, Tiêu Thảo Nâu Wendtii, Dương Xỉ Java, Dương Xỉ Sừng Hươu, "
+                "Rêu Java và Rêu Mini Taiwan.\n"
+                "- Hậu cảnh tạo phông: Rong La Hán Xanh, Hẹ Nước Xoắn (Vallisneria) hoặc Thủy Cúc.\n\n"
+                "3. Quy tắc vận hành bể để bàn không bị rêu:\n"
+                "Với bể Low-tech, chậm mà chắc là chìa khóa thành công. Chỉ chiếu sáng 6 giờ/ngày với cường độ dịu mắt "
+                "(đủ đọc rõ màu xanh của lá, không chói gắt), hẹn giờ bằng ổ cắm tự động để duy trì nhịp sinh học cố "
+                "định. Đặt bể tránh ánh nắng mặt trời chiếu trực tiếp qua cửa sổ vì nắng gắt chỉ trong 1 giờ cũng đủ "
+                "gây bùng phát tảo xanh lơ. Thả mật độ cá vừa phải (ví dụ 6-8 con cá Neon hoặc 10 chú tép cảnh cho bể "
+                "35-40cm) và thay 30% nước mỗi tuần để giữ môi trường trong vắt."
+            ),
+        },
+        {
+            "slug": "ky-thuat-trong-reu-thuy-sinh-va-khoi-tao-kho-dsm",
+            "title": "Kỹ Thuật Gắn Rêu Thủy Sinh & Phương Pháp Khởi Tạo Khô (Dry Start Method)",
+            "category": "Kỹ thuật bố cục",
+            "thumbnail": "images/plants/reu-mini-taiwan.webp",
+            "source_name": "Aquasabi Aquascaping Wiki",
+            "source_url": "https://www.aquasabi.com/aquascaping-wiki",
+            "summary": (
+                "So sánh phương pháp buộc rêu truyền thống, bôi keo dán ẩm và kỹ thuật ươm khô DSM giúp rêu bám "
+                "chặt vào thân lũa cổ thụ như cây rừng tự nhiên."
+            ),
+            "content": (
+                "Rêu thủy sinh (như Rêu Mini Taiwan, Rêu Java hay Rêu Phượng Hoàng Fissidens) mang lại vẻ đẹp rêu phong "
+                "cổ kính cho những khúc lũa và ghềnh đá. Tuy nhiên, nếu buộc quá dày hoặc dán sai cách, lớp rêu bên "
+                "trong sẽ bị ngạt sáng, chuyển màu nâu úa rồi bong từng mảng trôi khắp bể.\n\n"
+                "1. Kỹ thuật buộc và cắt tỉa rêu thành từng lớp mỏng:\n"
+                "Dù dùng chỉ cotton hay cước mảnh, bạn tuyệt đối không nên gom một cục rêu dày cộp ép lên lũa. Hãy "
+                "tách rêu thành từng tép mỏng phủ đều một lớp thưa lên bề mặt gỗ, sau đó quấn chỉ xoắn ốc với khoảng "
+                "cách giữa các vòng khoảng 0.5-1cm. Khi rêu mọc dài ra 2-3cm, hãy dùng kéo tỉa cong cắt gọn nhẹ để ánh "
+                "sáng xuyên tới phần thân rêu sát gốc, đồng thời tắt lọc trong 15 phút lúc tỉa để vớt sạch vụn rêu, "
+                "tránh rêu rơi xuống bám vào các cây tiền cảnh.\n\n"
+                "2. Phương pháp khởi tạo khô (Dry Start Method - DSM) cho rêu và cây thảm:\n"
+                "Dry Start Method là kỹ thuật ươm ẩm cây trong bể chưa đổ đầy nước trong khoảng 3-5 tuần đầu. Lợi ích "
+                "lớn nhất của DSM là cây tiếp xúc trực tiếp với nguồn CO2 dồi dào từ không khí (gấp hàng trăm lần trong "
+                "nước), đồng thời không gặp bất kỳ trở ngại nào từ rêu hại dưới nước.\n\n"
+                "3. Các bước thực hiện DSM chuẩn kỹ thuật:\n"
+                "- Băm nhỏ rêu hoặc tách cụm cây thảm rải lên bề mặt lũa ẩm, đá nham thạch hoặc nền đã xịt ướt (chỉ "
+                "đủ ẩm ở lớp đáy nền, không để nước ngập mặt đất).\n"
+                "- Bọc kín miệng bể bằng màng bọc thực phẩm để giữ độ ẩm 90-95%, chừa lại một khe hở nhỏ 2-3cm ở góc "
+                "để trao đổi không khí và mở hé màng bọc 15 phút mỗi ngày nhằm tránh nấm mốc.\n"
+                "- Bật đèn 8-10 giờ/ngày và phun sương 1-2 lần/ngày bằng nước sạch.\n"
+                "- Sau 3-4 tuần khi rễ đã đan dày và rêu bám chặt vào gỗ, nhẹ nhàng châm nước từ từ qua tờ giấy ăn "
+                "hoặc túi nilon để tránh xói nền và bật sủi CO2 ngay lập tức nhằm giúp cây chuyển sang lá nước mượt mà."
+            ),
+        },
+        {
+            "slug": "bi-quyet-len-mau-do-ruc-cho-cay-cat-cam",
+            "title": "Bí Quyết Giúp Cây Cắt Cắm Lên Màu Đỏ Rực Rỡ (Rotala, Diệp Tài Hồng)",
+            "category": "Kỹ thuật trồng cây",
+            "thumbnail": "images/plants/diep-tai-hong-sieu-do.webp",
+            "source_name": "The 2Hr Aquarist",
+            "source_url": "https://www.2hraquarist.com/",
+            "summary": (
+                "Hiểu cơ chế tạo sắc tố Anthocyanin ở nhóm cây cắt cắm lá đỏ thông qua điều chỉnh phổ sáng WRGB, "
+                "giới hạn Nitrat hợp lý và cắt tỉa tạo tán dày đều."
+            ),
+            "content": (
+                "Các dòng cây hậu cảnh màu đỏ như Vảy Ốc Đỏ (Rotala H'ra) hay Diệp Tài Hồng Siêu Đỏ luôn là điểm nhấn "
+                "nổi bật giữa nền xanh thẳm của bể thủy sinh. Tuy nhiên, nhiều người mua cây đỏ rực từ trại về trồng "
+                "vài tuần lại thấy ngọn non nhạt dần sang màu vàng cam hoặc xanh lục. Để kích hoạt sắc tố đỏ "
+                "(Anthocyanin) bền vững, cần phối hợp đồng bộ 4 yếu tố kỹ thuật.\n\n"
+                "1. Cường độ ánh sáng và phổ màu WRGB:\n"
+                "Cây tạo sắc tố đỏ như một cơ chế bảo vệ lá trước ánh sáng cường độ cao. Nếu đèn quá yếu, cây buộc "
+                "phải tăng sinh diệp lục màu xanh để thu gom ánh sáng thay vì giữ sắc tố đỏ. Hãy cung cấp mức sáng "
+                "trung bình-cao (PAR 60-90 µmol/m²/s ở tầng ngọn) kết hợp đèn LED có dải quang phổ WRGB (tăng cường "
+                "bước sóng đỏ và xanh dương) để lá vừa lên màu sâu vừa giữ được vẻ rực rỡ tự nhiên khi nhìn bằng mắt thường.\n\n"
+                "2. Kiểm soát hàm lượng Nitrat (NO3) không quá cao:\n"
+                "Đây là bí quyết quan trọng nhất nhưng thường bị bỏ qua. Với nhiều loài Rotala, khi nồng độ Nitrat "
+                "trong cột nước quá dồi dào (trên 20-30 ppm) hoặc phân nền mới xả quá nhiều đạm, cây ưu tiên phát triển "
+                "nhanh và tổng hợp nhiều diệp lục xanh. Khi duy trì NO3 ở mức vừa phải (khoảng 5-15 ppm) kết hợp đầy đủ "
+                "Kali, Phốt pho, Sắt và CO2 ổn định 25-30 ppm, màu đỏ trên ngọn sẽ đậm lên rõ rệt.\n\n"
+                "3. Cắt tỉa và cắm dặm để tạo bụi dày:\n"
+                "Đừng ngại cắt ngang thân cây cắt cắm khi chúng vươn cao hơn một nửa chiều cao bể. Mỗi vết cắt sẽ kích "
+                "thích 2 đến 3 chồi nách mới đâm lên; bạn lấy phần ngọn vừa cắt cắm xen vào khoảng trống xung quanh. "
+                "Sau 2-3 chu kỳ cắt tỉa theo đường vòm, bụi cây sẽ tạo thành thảm dày đặc với hàng trăm ngọn đỏ đồng "
+                "đều và gọn gàng."
+            ),
+        },
+        {
+            "slug": "bo-cuc-nature-aquarium-phan-tang-tien-trung-hau-canh",
+            "title": "Thiết Kế Bố Cục Nature Aquarium: Nghệ Thuật Phân Tầng Tiền - Trung - Hậu Cảnh",
+            "category": "Kỹ thuật bố cục",
+            "thumbnail": "images/nature_wood_90cm.webp",
+            "source_name": "Aquasabi Aquascaping Wiki",
+            "source_url": "https://www.aquasabi.com/aquascaping-wiki",
+            "summary": (
+                "Hướng dẫn chia lớp không gian ba chiều bằng lũa gỗ và cây thủy sinh theo 3 tầng Tiền cảnh, Trung cảnh "
+                "và Hậu cảnh, tạo chiều sâu tự nhiên cho mọi kích thước bể."
+            ),
+            "content": (
+                "Phong cách Nature Aquarium hướng tới việc tái hiện một lát cắt thiên nhiên thu nhỏ như thung lũng núi "
+                "đá, con suối rừng hay gốc cổ thụ dưới lòng nước. Khác với vẻ tối giản của Iwagumi, Nature Aquarium kết "
+                "hợp hài hòa giữa lũa gỗ, đá và sự đa dạng về hình thái lá của nhiều loài cây thủy sinh.\n\n"
+                "1. Lựa chọn hình khối bố cục (Tam giác, Chữ U hoặc Đảo giữa):\n"
+                "Trước khi mua cây, hãy xác định khung xương bố cục cứng (hardscape). Bố cục chữ L hoặc tam giác lệch "
+                "rất hợp với bể 45-60cm đặt góc phòng; bố cục đảo (Island) đặt cụm lũa đá ở tâm bể phù hợp với bể vuông "
+                "hoặc bể nhìn nhiều mặt; còn bố cục chữ U (hai cụm cao hai bên, khoảng trống ở giữa) tạo hiệu ứng "
+                "đường dẫn sâu hút mắt cho các bể dài từ 80cm trở lên.\n\n"
+                "2. Nguyên tắc phân tầng thực vật theo chiều sâu:\n"
+                "- Tiền cảnh (Foreground): Chiếm 1/3 phía trước bể, ưu tiên cây thấp bò nền như Trân Châu Cuba, Trân Châu "
+                "Ngọc Trai hoặc Cỏ Nhật để mở rộng tầm nhìn.\n"
+                "- Trung cảnh (Midground): Khu vực chuyển tiếp quanh chân lũa và khe đá, dùng các cây lá bản vừa hoặc "
+                "cây bụi thấp như Ráy Nana, Bucephalandra, Tiêu Thảo Nâu, Dương Xỉ Sừng Hươu để làm mềm các góc cạnh "
+                "cứng của gỗ đá.\n"
+                "- Hậu cảnh (Background): Chiếm phần nền phía sau, dùng các cây cắt cắm vươn cao như Vảy Ốc Xanh, "
+                "Rotala H'ra, Diệp Tài Hồng hoặc Hẹ Nước Xoắn để tạo phông nền dày và che đi ống lọc.\n\n"
+                "3. Phối hợp kích thước lá để tăng ảo giác chiều sâu:\n"
+                "Một mẹo nhỏ của các nghệ nhân bố cục là đặt những loài cây có kích thước lá to hơn ở phía trước hoặc "
+                "điểm gần mắt nhìn, và chọn cây lá kim nhỏ mịn ở phía xa phía sau. Sự tương phản giữa lá tròn bản rộng "
+                "của Ráy Nana với lá mảnh của Rong La Hán hoặc Rêu sẽ giúp chiếc bể 60cm trông rộng và sâu hơn thực tế "
+                "rất nhiều."
+            ),
+        },
+    ]
 
-    FAQ.objects.get_or_create(
-        order_num=1,
-        question="Cây thủy sinh giao xa có bị dập nát hoặc rữa lá không?",
-        defaults={
-            "answer": (
-                "AquaPlant đóng gói 3 lớp: bọc ẩm vô trùng, túi khí chống va đập và thùng xốp cách nhiệt. Mọi "
-                "đơn hàng đều được bảo hiểm 1 đổi 1 miễn phí trong 24H nếu dập nát."
-            ),
-        },
-    )
-    FAQ.objects.get_or_create(
-        order_num=2,
-        question='Cây "Thuần lá nước 100%" khác gì so với cây "Lá cạn"?',
-        defaults={
-            "answer": (
-                "Cây thuần lá nước đã thích nghi hoàn toàn dưới nước, khi cắm bể sẽ không bị rụng lá cũ hay "
-                "làm đục nước như cây ươm lá cạn."
-            ),
-        },
-    )
-    FAQ.objects.update_or_create(
-        order_num=3,
-        defaults={
-            "question": "Hồ của tôi chưa có bình CO2 thì nên chọn giống cây nào?",
-            "answer": (
-                "Bạn nên ưu tiên các loài cây bền bỉ, dễ sống có sẵn tại AquaPlant như Cây Ráy Nana Thủy Sinh "
-                "hoặc Cây Tiêu Thảo Nâu. Bạn có thể dùng công cụ Trợ Lý Chọn Cây trên thanh menu để lọc tự "
-                "động."
-            ),
-        },
-    )
-    FAQ.objects.get_or_create(
-        order_num=4,
-        question="Làm sao tính đúng số cốc cây cần mua cho kích thước bể của tôi?",
-        defaults={
-            "answer": (
-                'Hãy vào mục "Tính Số Lượng Cây" trên thanh menu, chọn loài cây bạn muốn trồng và nhập chiều '
-                "dài x chiều rộng vùng trồng (cm), hệ thống sẽ dự toán ngay số cốc cần thiết."
-            ),
-        },
-    )
-    print("✓ Đã đồng bộ Cẩm nang thủy sinh & FAQ")
+    for art_data in articles_catalog:
+        Article.objects.update_or_create(
+            slug=art_data["slug"],
+            defaults={
+                "title": art_data["title"],
+                "category": art_data["category"],
+                "summary": art_data["summary"],
+                "thumbnail": art_data["thumbnail"],
+                "content": art_data["content"],
+                "source_name": art_data["source_name"],
+                "source_url": art_data["source_url"],
+            },
+        )
+    print(f"✓ Đã đồng bộ {len(articles_catalog)} bài viết Cẩm nang thủy sinh (kèm nguồn tham khảo)")
 
     # 7. Đánh giá mẫu & Đơn hàng mẫu
     ProductReview.objects.get_or_create(

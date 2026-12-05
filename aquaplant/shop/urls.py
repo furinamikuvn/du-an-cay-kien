@@ -15,12 +15,11 @@ urlpatterns = [
     path("tinh-so-luong-cay/", views_extras.plant_quantity_view, name="plant_quantity"),
     path("bo-cuc-mau/", views_extras.layout_presets_view, name="layout_presets"),
     path("bo-cuc-mau/add-combo/", views_extras.add_combo_to_cart_view, name="add_combo_to_cart"),
-    # 2. Chi tiết cây cảnh, đánh giá, cẩm nang, FAQ & chính sách
+    # 2. Chi tiết cây cảnh, đánh giá, cẩm nang & chính sách
     path("san-pham/<slug:slug>/", views.product_detail_view, name="product_detail"),
     path("san-pham/<slug:slug>/danh-gia/", views.submit_review_view, name="submit_review"),
     path("cam-nang/", views_extras.article_list_view, name="article_list"),
     path("cam-nang/<slug:slug>/", views_extras.article_detail_view, name="article_detail"),
-    path("hoi-dap-faq/", views_extras.faq_view, name="faq"),
     path("chatbot/", views_extras.chatbot_view, name="chatbot"),
     path("chatbot/api/", views_extras.chatbot_api_view, name="chatbot_api"),
     path("chinh-sach/<slug:slug>/", views_extras.policy_detail_view, name="policy_detail"),
@@ -59,7 +58,5 @@ urlpatterns = [
     path("tra-cuu-don/", views.order_tracking_view),
     path("my-orders/", views_extras.my_orders_view),
     path("dashboard/", views_extras.staff_dashboard_view),
-    path("faq/", views_extras.faq_view),
-    path("hoi-dap/", views_extras.faq_view),
     path("articles/", views_extras.article_list_view),
 ]

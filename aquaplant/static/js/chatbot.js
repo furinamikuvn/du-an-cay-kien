@@ -266,23 +266,45 @@
 
         if (isLatestAssistant && Array.isArray(item.followUps) && item.followUps.length > 0 && onFollowUpClick) {
             var followWrap = document.createElement("div");
-            followWrap.className = "w-full max-w-[95%] flex flex-wrap items-center gap-1.5 pt-0.5";
+            followWrap.className = "w-full max-w-[95%] bg-[#F5F8F5] border border-[#DCECE0] rounded-xl p-2.5 space-y-2";
+
+            var followHeader = document.createElement("div");
+            followHeader.className = "text-[11px] font-extrabold text-[#2F5C3E] flex items-center gap-1.5";
+
+            var headerIcon = document.createElement("i");
+            headerIcon.className = "fa-regular fa-lightbulb text-[#3D6B4E]";
+            headerIcon.setAttribute("aria-hidden", "true");
+            followHeader.appendChild(headerIcon);
+
             var label = document.createElement("span");
-            label.className = "text-[10px] font-bold text-slate-500 mr-0.5";
-            label.textContent = "Hỏi tiếp:";
-            followWrap.appendChild(label);
+            label.textContent = "Gợi ý yêu cầu / câu hỏi cho AI";
+            followHeader.appendChild(label);
+            followWrap.appendChild(followHeader);
+
+            var chipGroup = document.createElement("div");
+            chipGroup.className = "flex flex-wrap gap-1.5";
 
             item.followUps.slice(0, 3).forEach(function (qText) {
                 var fBtn = document.createElement("button");
                 fBtn.type = "button";
                 fBtn.setAttribute("data-chatbot-followup", "1");
-                fBtn.className = "px-2.5 py-1 bg-[#EEF5F0] hover:bg-[#DCECE0] text-[#2F5C3E] border border-[#C5DEC9] text-[11px] font-semibold text-left transition cursor-pointer";
-                fBtn.textContent = qText;
+                fBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#3D6B4E] text-[#2F5C3E] hover:text-white border border-[#C5DEC9] hover:border-[#3D6B4E] text-[11px] font-semibold text-left transition cursor-pointer shadow-sm";
+
+                var btnText = document.createElement("span");
+                btnText.textContent = qText;
+                fBtn.appendChild(btnText);
+
+                var btnArrow = document.createElement("i");
+                btnArrow.className = "fa-solid fa-arrow-right text-[9px] opacity-70";
+                btnArrow.setAttribute("aria-hidden", "true");
+                fBtn.appendChild(btnArrow);
+
                 fBtn.addEventListener("click", function () {
                     onFollowUpClick(qText);
                 });
-                followWrap.appendChild(fBtn);
+                chipGroup.appendChild(fBtn);
             });
+            followWrap.appendChild(chipGroup);
             wrapper.appendChild(followWrap);
         }
         return wrapper;

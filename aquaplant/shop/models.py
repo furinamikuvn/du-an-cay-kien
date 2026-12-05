@@ -10,7 +10,7 @@
 # 6. Coupon: Mã ưu đãi giảm giá (theo % hoặc số tiền cố định).
 # 7. LayoutPreset & LayoutPresetItem: Combo bố cục hồ mẫu (Iwagumi, Rừng Lũa...).
 # 8. Order & OrderItem: Đơn đặt hàng, tracking, masking & chi tiết món mua.
-# 9. Article & FAQ: Cẩm nang thủy sinh & hỏi đáp thường gặp.
+# 9. Article: Cẩm nang kỹ thuật thủy sinh.
 # ==============================================================================
 
 import io
@@ -766,7 +766,7 @@ class ProductReview(models.Model):
 
 
 # ------------------------------------------------------------------------------
-# 10. CƠ SỞ TRI THỨC: CẨM NANG THỦY SINH & HỎI ĐÁP (ARTICLES & FAQ)
+# 10. CƠ SỞ TRI THỨC: CẨM NANG THỦY SINH (ARTICLES)
 # ------------------------------------------------------------------------------
 class Article(models.Model):
     """
@@ -779,6 +779,8 @@ class Article(models.Model):
     summary = models.TextField(verbose_name="Tóm tắt nội dung")
     content = models.TextField(verbose_name="Nội dung bài viết chi tiết")
     thumbnail = models.CharField(max_length=255, default="images/anubias_nana.webp", verbose_name="Ảnh minh họa")
+    source_name = models.CharField(max_length=200, blank=True, default="", verbose_name="Nguồn tham khảo")
+    source_url = models.URLField(max_length=500, blank=True, default="", verbose_name="Liên kết nguồn")
     published_at = models.DateTimeField(auto_now_add=True, verbose_name="Ngày đăng bài")
 
     class Meta:
@@ -788,24 +790,6 @@ class Article(models.Model):
 
     def __str__(self):
         return self.title
-
-
-class FAQ(models.Model):
-    """
-    Các câu hỏi thường gặp của khách hàng khi mua và chăm sóc cây cảnh thủy sinh.
-    """
-
-    question = models.CharField(max_length=300, verbose_name="Câu hỏi thường gặp")
-    answer = models.TextField(verbose_name="Câu trả lời giải đáp")
-    order_num = models.PositiveIntegerField(default=1, verbose_name="Thứ tự hiển thị")
-
-    class Meta:
-        verbose_name = "Câu hỏi thường gặp (FAQ)"
-        verbose_name_plural = "Quản lý câu hỏi thường gặp (FAQ)"
-        ordering = ["order_num"]
-
-    def __str__(self):
-        return self.question
 
 
 # ------------------------------------------------------------------------------

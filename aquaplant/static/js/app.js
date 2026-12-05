@@ -116,22 +116,7 @@
         });
     }
 
-    // 6. FAQ accordion (faq.html)
-    function initFaqAccordion() {
-        document.querySelectorAll('[data-faq-toggle]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const body = document.getElementById(btn.dataset.faqToggle);
-                const icon = btn.dataset.faqIcon ? document.getElementById(btn.dataset.faqIcon) : null;
-                if (!body) return;
-                const willShow = body.classList.contains('hidden');
-                body.classList.toggle('hidden', !willShow);
-                btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-                if (icon) icon.classList.toggle('rotate-180', willShow);
-            });
-        });
-    }
-
-    // 7. Combo preset dynamic calculator (layout_presets.html)
+    // 6. Combo preset dynamic calculator (layout_presets.html)
     function initComboCalculator() {
         const checkboxes = document.querySelectorAll('.combo-checkbox');
         if (checkboxes.length === 0) return;
@@ -333,7 +318,6 @@
         initAlertDismiss();
         initHomeControls();
         initCartControls();
-        initFaqAccordion();
         initComboCalculator();
         initProductDetail();
         initPrintActions();

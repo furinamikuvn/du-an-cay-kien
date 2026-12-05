@@ -4,7 +4,7 @@
 # 1. plant_assistant_view: Trợ lý chọn cây theo thông số hồ (CO2, ánh sáng, độ khó).
 # 2. plant_quantity_view: Tính số cốc cây & dự toán chi phí theo diện tích đáy (cm²).
 # 3. layout_presets_view & add_combo_to_cart_view: Mua combo bố cục hồ mẫu.
-# 4. article_list_view, article_detail_view, faq_view, policy_detail_view: Cẩm nang, FAQ, Chính sách.
+# 4. article_list_view, article_detail_view, policy_detail_view: Cẩm nang & Chính sách.
 # 5. change_password_view & my_orders_view: Đổi mật khẩu bảo mật & lịch sử đơn hàng lọc trạng thái.
 # 6. staff_dashboard_view, update_order_status, print_packing_slip_view: Kho vận FIFO & In phiếu.
 # ==============================================================================
@@ -45,7 +45,7 @@ from .ai_assistant import (
 )
 from .forms import CustomPasswordChangeForm
 from .inventory import transition_order_status
-from .models import Article, FAQ, InventoryLot, LayoutPreset, Order, Product
+from .models import Article, InventoryLot, LayoutPreset, Order, Product
 from .security import (
     check_rate_limit,
     clear_rate_limit,
@@ -725,7 +725,7 @@ def add_combo_to_cart_view(request):
 
 
 # ------------------------------------------------------------------------------
-# 4. CẨM NANG THỦY SINH, HỎI ĐÁP FAQ & CHÍNH SÁCH BÁN HÀNG
+# 4. CẨM NANG THỦY SINH & CHÍNH SÁCH BÁN HÀNG
 # ------------------------------------------------------------------------------
 def article_list_view(request):
     """Danh sách bài viết cẩm nang thủy sinh hỗ trợ lọc chuyên mục & tìm kiếm."""
@@ -738,9 +738,10 @@ def article_list_view(request):
     if query:
         articles = articles.filter(Q(title__icontains=query) | Q(summary__icontains=query))
 
-    categories = Article.objects.values_list("category", flat=True).distinct()
-    featured_article = articles.first() if articles.exists() else None
-    remaining_articles = articles[1:] if articles.count() > 1 else articles
+    categories = list(dict.fromkeys(Article.objects.order_by("category").values_list("category", flat=True)))
+    show_featured = not category_filter and not query and articles.exists()
+    featured_article = articles.first() if show_featured else None
+    remaining_articles = articles[1:] if (show_featured and articles.count() > 1) else articles
 
     context = {
         "articles": remaining_articles,
@@ -767,42 +768,23 @@ def article_detail_view(request, slug):
     )
 
 
-def faq_view(request):
-    """Trang giải đáp các câu hỏi thường gặp (FAQ)."""
-    faqs = FAQ.objects.all().order_by("order_num")
-    query = request.GET.get("q", "").strip()
-    if query:
-        faqs = faqs.filter(Q(question__icontains=query) | Q(answer__icontains=query))
-
-    return render(
-        request,
-        "shop/faq.html",
-        {
-            "faqs": faqs,
-            "search_query": query,
-        },
-    )
-
-
 def chatbot_view(request):
     """Trang Chatbot AI tư vấn thủy sinh sử dụng trực tiếp dữ liệu CSDL AquaPlant."""
-    starter_faqs = list(FAQ.objects.all().order_by("order_num", "id")[:4])
     starter_questions = [
         "Hồ 40cm không dùng CO2 nên trồng cây gì dễ sống?",
         "Cửa hàng có cây tiền cảnh trải thảm nào giá rẻ?",
         "Combo bố cục hồ 60cm có sẵn gồm những cây gì?",
         "Phí ship và bảo hiểm dập nát cây như thế nào?",
+        "Cây thuần lá nước 100% khác gì so với cây lá cạn?",
+        "Cách tính đúng số cốc cây cần mua cho kích thước bể?",
     ]
-    for fq in starter_faqs:
-        if fq.question and fq.question not in starter_questions:
-            starter_questions.append(fq.question)
 
     active_product_count = Product.objects.filter(is_active=True).count()
     return render(
         request,
         "shop/chatbot.html",
         {
-            "starter_questions": starter_questions[:6],
+            "starter_questions": starter_questions,
             "active_product_count": active_product_count,
             "chatbot_configured": bool(get_gemini_api_keys()),
             "chatbot_key_count": len(get_gemini_api_keys()),

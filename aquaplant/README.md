@@ -5,7 +5,7 @@
 > **Giảng viên hướng dẫn:** Tiết Gia Hồng  
 > **Website chạy thử trực tuyến:** [https://du-an-cay-kien.onrender.com/](https://du-an-cay-kien.onrender.com/)  
 > **Kho mã nguồn GitHub:** [https://github.com/furinamikuvn/du-an-cay-kien](https://github.com/furinamikuvn/du-an-cay-kien)  
-> **Frontend:** HTML5, Vanilla JavaScript, Tailwind CSS v3 biên dịch tĩnh (~34 KB), ảnh WebP  
+> **Frontend:** HTML5, Vanilla JavaScript, Tailwind CSS v3 biên dịch tĩnh (~41 KB), ảnh WebP  
 > **Backend (Core Tech Stack):** **100% Python (3.12) + Django Framework (mô hình MVT)**  
 > **Cơ sở dữ liệu & Cache:** SQLite 3 (local) / PostgreSQL SSL (Render) + DatabaseCache (`aquaplant_cache_table`) / RedisCache  
 > **Thư viện Python bổ trợ & Dịch vụ ngoài:** Gunicorn, WhiteNoise, `psycopg[binary]`, `dj-database-url`, `python-dotenv`, Pillow, `google-genai`, Pydantic, Requests
@@ -99,9 +99,10 @@ Các đường dẫn truy cập nhanh:
 * **Giỏ hàng & áp mã ưu đãi:** `http://127.0.0.1:8080/cart/` (hoặc `/gio-hang/`)
 * **Đặt hàng COD / VietQR:** `http://127.0.0.1:8080/checkout/`
 * **Tra cứu đơn hàng 2 yếu tố:** `http://127.0.0.1:8080/tra-cuu-don-hang/`
-* **Cẩm nang thủy sinh & FAQ:** `http://127.0.0.1:8080/cam-nang/` và `http://127.0.0.1:8080/hoi-dap-faq/`
+* **Cẩm nang thủy sinh (8 bài có nguồn):** `http://127.0.0.1:8080/cam-nang/`
+* **Chatbot Tư Vấn AI:** `http://127.0.0.1:8080/chatbot/`
 * **Bảng điều hành kho FIFO (Staff/Admin):** `http://127.0.0.1:8080/staff/dashboard/`
-* **Django Admin Việt hóa:** `http://127.0.0.1:8080/admin/`
+* **Django Admin & Dashboard Xanh-Trắng:** `http://127.0.0.1:8080/admin/` và `http://127.0.0.1:8080/admin/dashboard/`
 
 ---
 
@@ -111,7 +112,7 @@ Các đường dẫn truy cập nhanh:
 |---|---|---|
 | **Hệ thống & CSDL** | `SECRET_KEY`, `DEBUG`, `DATABASE_URL`, `REDIS_URL` | Khóa phiên Django, gỡ lỗi, PostgreSQL SSL và Redis tùy chọn |
 | **Mật khẩu Production** | `ADMIN_PASSWORD`, `STAFF_PASSWORD` | Bắt buộc (`>= 8` ký tự, không dùng mật khẩu yếu) khi chạy trên Render |
-| **Trợ lý AI** | `GEMINI_API_KEY`, `AGNES_API_KEY`, `GEMINI_VISION_MODEL`, `AI_SCAN_DAILY_CAP`, `AI_RENDER_DAILY_CAP` | Quét ảnh góc bàn (`gemini-4-hydrogen` / `gemini-3.8-flash`) & ghép ảnh phối cảnh bể |
+| **Trợ lý AI & Chatbot** | `GEMINI_API_KEY`, `GEMINI_API_KEYS`, `GEMINI_API_BASE_URL`, `AGNES_API_KEY`, `GEMINI_VISION_MODEL`, `GEMINI_CHAT_MODEL`, `GEMINI_CHAT_FALLBACK_MODEL`, `GEMINI_CHAT_MAX_OUTPUT_TOKENS`, `AI_SCAN_DAILY_CAP`, `AI_RENDER_DAILY_CAP` | Quét ảnh góc bàn, ghép ảnh phối cảnh bể & Chatbot tư vấn AI xoay tua API key (hỗ trợ proxy `GEMINI_API_BASE_URL`) |
 | **Email OTP 6 số** | `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Gửi OTP & link đặt lại mật khẩu qua Webhook HTTPS, Resend API hoặc SMTP |
 | **Thanh toán & Liên hệ** | `VIETQR_BANK_ID`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`, `VIETQR_TEMPLATE`, `SHOP_ZALO_URL`, `SHOP_HOTLINE` | Sinh mã VietQR `qr_only` và cấu hình nút tròn Zalo/Hotline (`1900-3667`) |
 
@@ -138,26 +139,29 @@ aquaplant/
 │   ├── urls.py                  # Định tuyến gốc, Django Admin, phục vụ media an toàn
 │   └── wsgi.py                  # WSGI entry point cho Gunicorn
 ├── shop/
-│   ├── models.py                # 15 bảng CSDL (UserProfile, Category, Product, ProductImage, ProductVariant, InventoryLot, Coupon, LayoutPreset, LayoutPresetItem, Order, OrderItem, ProductReview, Article, FAQ, AIUsageLog)
-│   ├── views.py                 # Trang chủ, chi tiết cây, giỏ hàng, coupon, thanh toán COD/VietQR, tra cứu đơn, auth & OTP
-│   ├── views_extras.py          # Trợ lý chọn cây & AI, tính số lượng cây, 10 bố cục mẫu, cẩm nang, FAQ, chính sách, kho FIFO
-│   ├── ai_assistant.py          # Pipeline Gemini Multimodal, Agnes AI, khóa hạn mức AIUsageLog, xử lý ngoại lệ API/httpx
+│   ├── models.py                # 14 bảng CSDL (UserProfile, Category, Product, ProductImage, ProductVariant, InventoryLot, Coupon, LayoutPreset, LayoutPresetItem, Order, OrderItem, ProductReview, Article kèm source_name/source_url, AIUsageLog)
+│   ├── views.py                 # Trang chủ (30 sản phẩm / 6 danh mục), chi tiết cây, giỏ hàng, coupon, thanh toán COD/VietQR, tra cứu đơn, auth & OTP
+│   ├── views_extras.py          # Trợ lý chọn cây & AI, Chatbot AI, tính số lượng cây, 10 bố cục mẫu, cẩm nang, chính sách, kho FIFO
+│   ├── ai_assistant.py          # Pipeline Gemini Multimodal, Agnes AI, Chatbot tư vấn từ CSDL (xoay tua key, proxy GEMINI_API_BASE_URL, lọc gợi ý vai khách), khóa hạn mức AIUsageLog
 │   ├── inventory.py             # Xuất kho FIFO theo lô khỏe mạnh, bỏ qua lô cách ly/hết hạn, hoàn kho khi hủy đơn
 │   ├── mailer.py                # Gửi email 3 kênh: Webhook HTTPS -> Resend API -> SMTP
 │   ├── security.py              # SecurityHeadersMiddleware (CSP không unsafe-inline), xác thực IP proxy, Rate Limit, kiểm định ảnh Pillow, lọc HTML chính sách
 │   ├── signals.py               # Giữ nguyên phiên quét AI cho khách vãng lai sau khi đăng nhập
 │   ├── forms.py                 # CheckoutForm (Email tùy chọn, chuẩn hóa SĐT VN), Register/Profile/Review forms
-│   ├── admin.py                 # Việt hóa Django Admin cho 13 model chính + inline, thumbnail & sửa nhanh giá/tồn
+│   ├── admin.py                 # Việt hóa Django Admin cho 12 model chính + inline, giao diện Xanh-Trắng
 │   ├── context_processors.py    # Cung cấp số lượng giỏ hàng, vai trò người dùng, Zalo URL & Hotline toàn cục
 │   ├── urls.py                  # Bản đồ URL tiếng Việt & alias tiếng Anh
-│   ├── migrations/              # 9 tệp di trú CSDL (0001 -> 0009)
-│   └── tests.py                 # Bộ kiểm thử tự động 30 kịch bản (TC01 -> TC30)
+│   ├── migrations/              # 10 tệp di trú CSDL (0001 -> 0010)
+│   └── tests.py                 # Bộ kiểm thử tự động 32 kịch bản (TC01 -> TC32)
 ├── templates/
 │   ├── 404.html / 500.html      # Trang báo lỗi tùy biến theo giao diện AquaPlant
-│   └── shop/                    # 24 tệp giao diện HTML kế thừa từ base.html
+│   ├── admin/                   # 5 tệp giao diện cổng quản trị Admin Xanh-Trắng (/admin/ & /admin/dashboard/)
+│   └── shop/                    # 24 tệp giao diện HTML (gồm chatbot.html, đã gỡ faq.html)
 ├── static/
-│   ├── css/tailwind.css         # Tailwind CSS v3 biên dịch tĩnh (~34 KB)
-│   ├── js/app.js                # Logic cửa hàng, giỏ hàng, chọn VietQR/COD, sao chép mã, FAQ
+│   ├── css/tailwind.css         # Tailwind CSS v3 biên dịch tĩnh (~41 KB)
+│   ├── css/admin_theme.css      # Giao diện Admin & Kho vận tông Xanh-Trắng (~24 KB)
+│   ├── js/app.js                # Logic cửa hàng, giỏ hàng, chọn VietQR/COD, sao chép mã
+│   ├── js/chatbot.js            # Giao diện Chatbot AI (popup nổi & /chatbot/), khung gợi ý yêu cầu cho AI, đồng bộ sessionStorage
 │   ├── js/plant_assistant.js    # Tải ảnh góc bàn, vẽ khung đặt bể, thanh kéo so sánh trước/sau
 │   └── images/*.webp            # Ảnh thực vật thủy sinh tối ưu định dạng WebP
 ├── media/                       # Ảnh 10 bố cục mẫu & album ảnh sản phẩm (WebP)
@@ -181,20 +185,20 @@ aquaplant/
 6. **Đặt hàng tinh gọn COD / VietQR & trừ kho FIFO (`/checkout/`):** Không bắt buộc đăng nhập hay nhập Email, chuẩn hóa SĐT VN; bọc giao dịch trong `transaction.atomic` + khóa `select_for_update` theo `(product.id, variant.id)`, xuất kho từ lô `InventoryLot` khỏe mạnh cũ nhất và bỏ qua lô cách ly/hết hạn. Đơn VietQR hiển thị mã QR chuẩn `qr_only` tự điền số tiền & mã đơn kèm hộp cảnh báo đồ án (ẩn số tài khoản & tên người nhận).
 7. **Tra cứu đơn hàng bảo mật 2 yếu tố (`/tra-cuu-don-hang/`):** Phân quyền chủ đơn / staff / admin; khách không đăng nhập xem lại tối đa 10 đơn trong phiên hiện tại hoặc nhập đồng thời `Mã đơn (HD-...) + Số điện thoại` khi đổi thiết bị.
 8. **Tài khoản & khôi phục mật khẩu OTP 6 số (`/dang-ky/`, `/quen-mat-khau/`):** OTP 6 số băm SHA-256 + muối trong Cache thời hạn cố định 10 phút (tự hủy sau 5 lần sai, chặn đặt lại qua email với staff/admin), gửi qua Webhook HTTPS / Resend API / SMTP.
-9. **Kênh liên hệ nhanh & nội dung hỗ trợ:** Cụm nút tròn nổi Zalo và Hotline `1900-3667`, Cẩm nang (`/cam-nang/`), FAQ (`/hoi-dap-faq/`) và 4 trang chính sách được lọc sạch HTML chống XSS.
-10. **Bảng điều hành kho FIFO & Django Admin (`/staff/dashboard/`, `/admin/`):** Thống kê doanh thu, cảnh báo lô cách ly úng lá, cảnh báo tồn kho thấp/cận hạn, cập nhật trạng thái đơn (tự hoàn kho khi hủy, khóa chuyển ngược), in phiếu đóng gói giờ UTC+7 và quản trị trực quan toàn bộ bảng dữ liệu.
+9. **Chatbot Tư Vấn AI & Cẩm nang thủy sinh (`/chatbot/`, `/cam-nang/`):** Trang `/chatbot/` và popup chat trong cụm nút "Hỗ trợ" thu gọn góc phải (cùng Zalo và Hotline `1900-3667`) tư vấn trực tiếp từ dữ liệu kho, tự động xoay tua API key, có khung gợi ý yêu cầu/câu hỏi cho AI ở vai khách hàng; **8 bài viết Cẩm nang thủy sinh** chuyên sâu kèm nguồn tham khảo (`Aquasabi Aquascaping Wiki`, `The 2Hr Aquarist`, `Tropica Aquarium Plants`) và 4 trang chính sách được lọc sạch HTML chống XSS.
+10. **Tách biệt cổng Quản trị Xanh-Trắng & Kho FIFO (`/staff/dashboard/`, `/admin/`, `/admin/dashboard/`):** Tách biệt tuyệt đối xác thực/giao diện Khách hàng (`/dang-nhap/`) với cổng Quản trị Xanh-Trắng; thống kê doanh thu, cảnh báo lô cách ly úng lá, cảnh báo tồn kho thấp/cận hạn, cập nhật trạng thái đơn (tự hoàn kho khi hủy, khóa chuyển ngược), in phiếu đóng gói giờ UTC+7 và quản trị trực quan toàn bộ bảng dữ liệu.
 11. **Bảo mật đa tầng:** `SecurityHeadersMiddleware` (CSP Storefront loại bỏ `unsafe-inline`, CSP Admin riêng, `X-Frame-Options: DENY`), trích xuất IP tin cậy sau proxy chống giả mạo `X-Forwarded-For`, giới hạn tần suất trên 10 tuyến đường nhạy cảm.
 
 ---
 
 ## 8. KIỂM THỬ TỰ ĐỘNG & QUY CHUẨN MÃ HÓA
 
-### 1. Chạy kiểm thử tự động (30 Test Cases)
+### 1. Chạy kiểm thử tự động (32 Test Cases)
 ```bash
 python manage.py check
 python manage.py test shop.tests
 ```
-Bộ kiểm thử duy nhất tại `shop/tests.py` gồm **30 kịch bản (`TC01` – `TC30`)** bao quát đầy đủ nghiệp vụ bán hàng, kho FIFO, AI Mock API, xác thực OTP 6 số, VietQR `qr_only`, tra cứu 2 yếu tố, phân quyền, CSP và giới hạn tần suất.
+Bộ kiểm thử duy nhất tại `shop/tests.py` gồm **32 kịch bản (`TC01` – `TC32`)** bao quát đầy đủ nghiệp vụ bán hàng, kho FIFO, AI Mock API, Chatbot AI xoay tua key, xác thực OTP 6 số, VietQR `qr_only`, tra cứu 2 yếu tố, phân quyền, CSP và giới hạn tần suất.
 
 ### 2. Định dạng và kiểm tra lỗi tĩnh Python
 ```bash

@@ -23,7 +23,6 @@ from shop.models import (
     Article,
     Category,
     Coupon,
-    FAQ,
     InventoryLot,
     LayoutPreset,
     LayoutPresetItem,
@@ -486,19 +485,34 @@ class AquaPlantShopTest(TestCase):
         self.assertEqual(quarantined_lot.quantity_available, 15)  # Lô cách ly không bị đụng tới
 
     def test_11_articles_faq_and_policies(self):
-        """TC11: Cẩm nang thủy sinh, Hỏi đáp FAQ và 4 trang chính sách"""
+        """TC11: Cẩm nang thủy sinh (kèm nguồn), gỡ bỏ FAQ và 4 trang chính sách"""
         art = Article.objects.create(
             title="Kỹ Thuật Trồng Ráy",
             slug="ky-thuat-trong-ray",
             category="Kỹ thuật",
             summary="Tóm tắt trồng ráy",
             content="Chi tiết kỹ thuật trồng ráy.",
+            source_name="Tropica Aquarium Plants",
+            source_url="https://tropica.com/en/guide/",
         )
-        FAQ.objects.create(question="Có giao hàng cuối tuần?", answer="Có giao mỗi ngày.", order_num=1)
 
-        self.assertEqual(self.client.get("/cam-nang/").status_code, 200)
-        self.assertContains(self.client.get(f"/cam-nang/{art.slug}/"), "Kỹ Thuật Trồng Ráy")
-        self.assertContains(self.client.get("/hoi-dap-faq/"), "Có giao hàng cuối tuần?")
+        Article.objects.create(
+            title="Kỹ Thuật Trồng Bucep",
+            slug="ky-thuat-trong-bucep",
+            category="Kỹ thuật",
+            summary="Tóm tắt trồng bucep",
+            content="Chi tiết kỹ thuật trồng bucep.",
+        )
+        list_resp = self.client.get("/cam-nang/")
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(len(list_resp.context["categories"]), 1)
+        detail_resp = self.client.get(f"/cam-nang/{art.slug}/")
+        self.assertContains(detail_resp, "Kỹ Thuật Trồng Ráy")
+        self.assertContains(detail_resp, "Tropica Aquarium Plants")
+        self.assertContains(detail_resp, "https://tropica.com/en/guide/")
+        self.assertEqual(self.client.get("/hoi-dap-faq/").status_code, 404)
+        self.assertEqual(self.client.get("/faq/").status_code, 404)
+        self.assertEqual(self.client.get("/hoi-dap/").status_code, 404)
         self.assertEqual(self.client.get("/chinh-sach/chinh-sach-bao-hiem-dap-nat-1-doi-1/").status_code, 200)
 
     def test_12_account_dropdown_rbac_and_staff_dashboard(self):
@@ -1657,7 +1671,7 @@ class AquaPlantShopTest(TestCase):
         self.assertTrue(self.product.display_image_url.endswith(".webp"))
 
         # Kiểm tra CSP & HTML trên các route chính
-        for url in ["/", f"/san-pham/{self.product.slug}/", "/tro-ly-chon-cay/", "/cam-nang/", "/faq/", "/cart/"]:
+        for url in ["/", f"/san-pham/{self.product.slug}/", "/tro-ly-chon-cay/", "/cam-nang/", "/chatbot/", "/cart/"]:
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, msg=f"Lỗi tải {url}")
             csp = resp.get("Content-Security-Policy", "")
@@ -1901,9 +1915,8 @@ class AquaPlantShopTest(TestCase):
             self.assertIn("noopener noreferrer", tag)
         self.client.logout()
 
-        # 4. UI-06: Alias routes, policy redirect & 404/500 templates
-        FAQ.objects.create(question="Hỏi đáp P3", answer="Trả lời P3", order_num=1)
-        self.assertEqual(self.client.get("/hoi-dap/").status_code, 200)
+        # 4. UI-06: Alias routes, policy redirect & 404/500 templates (FAQ đã gỡ -> trả 404)
+        self.assertEqual(self.client.get("/hoi-dap/").status_code, 404)
         self.assertEqual(self.client.get("/tra-cuu-don/").status_code, 200)
 
         alias_policy = self.client.get("/chinh-sach/bao-hanh-24h/")
@@ -2689,7 +2702,11 @@ class AquaPlantShopTest(TestCase):
         from unittest.mock import patch
         from django.core.cache import cache as dj_cache
         from django.test import override_settings
-        from shop.ai_assistant import build_chatbot_store_context, is_gemini_key_on_cooldown
+        from shop.ai_assistant import (
+            _sanitize_follow_up_questions,
+            build_chatbot_store_context,
+            is_gemini_key_on_cooldown,
+        )
 
         # 1. Đổi tên tiêu đề trên /tro-ly-chon-cay/
         assist_resp = self.client.get("/tro-ly-chon-cay/")
@@ -2705,6 +2722,8 @@ class AquaPlantShopTest(TestCase):
         home_html = home_resp.content.decode("utf-8")
         self.assertIn("Chatbot Tư Vấn", home_html)
         self.assertNotIn(">Hỏi Đáp FAQ<", home_html)
+        self.assertNotIn('title="Trợ lý chọn cây AI"', home_html)
+        self.assertNotIn("<span>Trợ lý AI</span>", home_html)
         self.assertNotIn("fa-robot", home_html)
         self.assertNotIn("Hệ Sinh Thái Cây Thủy Sinh Chuẩn Trại", home_html)
         self.assertNotIn("GEMINI_API_KEYS", home_html)
@@ -2727,6 +2746,8 @@ class AquaPlantShopTest(TestCase):
             self.assertNotIn("GEMINI_API_KEYS", chat_html)
             self.assertIn("Chatbot tạm thời chưa hoạt động", chat_html)
             self.assertNotIn('id="aq-chatbot-fab"', chat_html)
+            self.assertNotIn("Xem mục Hỏi Đáp FAQ", chat_html)
+            self.assertNotIn("/hoi-dap-faq/", chat_html)
             self.assertNotIn("<style", chat_html.lower())
             self.assertNotIn("onclick=", chat_html.lower())
 
@@ -2771,7 +2792,11 @@ class AquaPlantShopTest(TestCase):
                 payload = {
                     "reply": f"Bạn có thể chọn **{self_prod_name}** với giá ưu đãi.",
                     "recommended_product_ids": [self_prod_id, 999999],
-                    "follow_up_questions": ["Cây này có cần CO2 không?", "Giá combo hồ 40cm bao nhiêu?"],
+                    "follow_up_questions": [
+                        "Kích thước bể của bạn là bao nhiêu?",
+                        "Bạn dự định trồng loại cây nào?",
+                        "Cây này có cần CO2 không?",
+                    ],
                 }
                 return SimpleNamespace(output_text=json.dumps(payload, ensure_ascii=False))
 
@@ -2804,7 +2829,17 @@ class AquaPlantShopTest(TestCase):
             self.assertFalse(is_gemini_key_on_cooldown("KEY_HEALTHY_B"))
             self.assertEqual(captured_gen_cfgs[-1]["max_output_tokens"], 1024)
             self.assertEqual(ok_json["max_output_tokens"], 1024)
-            self.assertEqual(len(ok_json["follow_up_questions"]), 2)
+            # Bộ lọc hậu xử lý loại bỏ câu hỏi ngược lại khách và giữ + bù đủ 3 gợi ý vai khách hàng
+            self.assertEqual(len(ok_json["follow_up_questions"]), 3)
+            self.assertEqual(ok_json["follow_up_questions"][0], "Cây này có cần CO2 không?")
+            for fq_item in ok_json["follow_up_questions"]:
+                self.assertNotIn("của bạn", fq_item.lower())
+                self.assertNotIn("bạn dự định", fq_item.lower())
+            sanitized_direct = _sanitize_follow_up_questions(
+                ["Kích thước bể của bạn là bao nhiêu?", "Bạn dự định trồng loại cây nào?", "Cây này có cần CO2 không?"]
+            )
+            self.assertEqual(len(sanitized_direct), 3)
+            self.assertEqual(sanitized_direct[0], "Cây này có cần CO2 không?")
             # 5b. Khi model 1 gặp 503 high demand nhưng cùng key đó có model dự phòng -> thử tiếp trên chính key đó
             dj_cache.clear()
             captured_503 = []
